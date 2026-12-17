@@ -33,6 +33,18 @@ def _is_secret(path: Path) -> bool:
     return name in SECRET_NAMES or name.startswith(".env.")
 
 
+def detect_fmp_plan(root: Path) -> str:
+    """FMP_PLAN from the environment, else from the repository's .env (only that line is read)."""
+    value = os.environ.get("FMP_PLAN")
+    env_file = Path(root) / ".env"
+    if not value and env_file.is_file():
+        for line in env_file.read_text(encoding="utf-8-sig").splitlines():
+            name, _, raw = line.strip().partition("=")
+            if name.strip() == "FMP_PLAN":
+                value = raw.strip().strip("\"'")
+    return "free" if (value or "").strip().lower() == "free" else "paid"
+
+
 def _sha256(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as fh:
@@ -91,7 +103,7 @@ def create_backup(
         "repository": str(root),
         "sources": sources,
         "missing_sources": missing,
-        "fmp_plan": fmp_plan or os.environ.get("FMP_PLAN", "paid") or "paid",
+        "fmp_plan": fmp_plan or detect_fmp_plan(root),
         "file_count": len(entries),
         "total_bytes": sum(e["bytes"] for e in entries),
         "files": entries,

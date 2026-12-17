@@ -89,6 +89,18 @@ def test_cli_backup_and_verify(tmp_path, capsys):
     assert "MANIFEST.json not found" in capsys.readouterr().err
 
 
+def test_fmp_plan_read_from_env_file(tmp_path, monkeypatch):
+    from backup_trading_data import detect_fmp_plan
+
+    monkeypatch.delenv("FMP_PLAN", raising=False)
+    root = _repo(tmp_path)
+    assert detect_fmp_plan(root) == "paid"
+    (root / ".env").write_text("FMP_API_KEY=x\nFMP_PLAN=free\n")  # pragma: allowlist secret
+    assert detect_fmp_plan(root) == "free"
+    target = create_backup(root, tmp_path / "b", sources=["state"], now=NOW)
+    assert json.loads((target / MANIFEST).read_text())["fmp_plan"] == "free"
+
+
 def test_cli_inside_repo_exit_1(tmp_path, capsys):
     root = _repo(tmp_path)
     assert main(["--repo-root", str(root), "--dest", str(root / "x")]) == 1

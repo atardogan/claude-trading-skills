@@ -1,0 +1,2 @@
+requests>=2.31.0
+tzdata>=2024.1  # optional: IANA time-zone data for Windows; the system zone database is used when present

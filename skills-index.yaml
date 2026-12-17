@@ -1557,6 +1557,35 @@ skills:
   - pnl_simulation
   - strategy_comparison
   workflows: []
+- id: order-executor
+  display_name: Order Executor
+  category: trade-planning
+  status: experimental
+  operational_role:
+    type: standalone
+    rationale: Run on demand by the user after trade-signal-builder; sends broker orders only in
+      paper or explicitly unlocked live mode, so it is kept out of automated workflow manifests.
+  summary: Send trade-signal-builder BUY signals to Alpaca as stop-limit bracket orders behind safety
+    locks (dry-run default, paper, user-only live), with kill switch, risk limits, idempotent client
+    order ids and trader-memory-core recording.
+  timeframe: event-driven
+  difficulty: advanced
+  integrations:
+  - id: alpaca
+    type: broker
+    requirement: optional
+    note: Paper and live modes need ALPACA_API_KEY / ALPACA_SECRET_KEY; dry-run needs no credentials
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Reads trade-signal-builder and drawdown-circuit-breaker JSON; writes a local order journal
+  inputs:
+  - trade_signal_list
+  - circuit_breaker_decision
+  outputs:
+  - order_execution_report
+  - thesis_record
+  workflows: []
 - id: pair-trade-screener
   display_name: Pair Trade Screener
   category: advanced-satellite

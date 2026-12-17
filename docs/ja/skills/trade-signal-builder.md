@@ -3,7 +3,7 @@ layout: default
 title: "Trade Signal Builder"
 grand_parent: 日本語
 parent: スキルガイド
-nav_order: 71
+nav_order: 72
 lang_peer: /en/skills/trade-signal-builder/
 permalink: /ja/skills/trade-signal-builder/
 generated: true

@@ -277,6 +277,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Market Top Detector** | ✅ Required | ❌ Not used | ❌ Not used | FMP index, ETF and stock data; an API key is required |
 | **News Reaction Failure Analyzer** | ✅ Required | ❌ Not used | ❌ Not used | Historical EOD price data; per-symbol coverage varies (ETF proxy fallback documented) |
 | **Options Strategy Advisor** | 🟡 Optional | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
+| **Order Executor** | ❌ Not used | ❌ Not used | 🟡 Optional | Paper and live modes need ALPACA_API_KEY / ALPACA_SECRET_KEY; dry-run needs no credentials |
 | **PEAD Screener** | ✅ Required | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
 | **Pair Trade Screener** | ✅ Required | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
 | **Parabolic Short Trade Planner** | ✅ Required | ❌ Not used | 🟡 Optional | Financial Modeling Prep API; some symbol quote and history requests are refused on a Basic key (HTTP 402/403), so a paid FMP plan may be needed |

@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 86 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 87 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -93,6 +93,7 @@ A comprehensive catalog of all 86 Claude Trading Skills organized by category. B
 | `mt5-robot-tester` | `research_only` | — |
 | `news-reaction-failure-analyzer` | `workflow_step` | — |
 | `options-strategy-advisor` | `standalone` | Provides self-contained options education, pricing, and scenario analysis. |
+| `order-executor` | `standalone` | Run on demand by the user after trade-signal-builder; sends broker orders only in paper or explicitly unlocked live mode, so it is kept out of automated workflow manifests. |
 | `pair-trade-screener` | `standalone` | Screens and analyzes pair-trade candidates as a self-contained tool. |
 | `parabolic-short-trade-planner` | `standalone` | Runs its own screening and conditional short-planning lifecycle. |
 | `pead-screener` | `workflow_step` | — |
@@ -213,6 +214,7 @@ A comprehensive catalog of all 86 Claude Trading Skills organized by category. B
 | **[Volatility Target Sizer]({{ '/en/skills/volatility-target-sizer/' | relative_url }})** | Volatility-targeted holding weight and trade quantity from a user-supplied price CSV, with a user-chosen cap, no-trade band, optional trend multiplier, and a fixed-weight portfolio mode. Sizing arithmetic only; every parameter is a user input. Pure local calculation | <span class="badge badge-free">No API</span> |
 | **[Breakout Trade Planner]({{ '/en/skills/breakout-trade-planner/' | relative_url }})** | Generates Minervini-style breakout trade plans from VCP screener output. Worst-case entry Gate, stop-limit bracket templates (pre_place / post_confirm), portfolio heat management | <span class="badge badge-free">No API</span> |
 | **[Trade Signal Builder]({{ '/en/skills/trade-signal-builder/' | relative_url }})** | Combines a breakout trade plan with the circuit breaker and optional discipline gate into a gated BUY signal list (entry trigger, limit, stop, target, whole shares) with blocked reasons. Mechanical rule output, not advice; never contacts a broker. Experimental | <span class="badge badge-free">No API</span> |
+| **[Order Executor]({{ '/en/skills/order-executor/' | relative_url }})** | Sends trade-signal-builder signals to Alpaca as stop-limit bracket orders behind safety locks: dry-run by default, paper, and user-only live mode with env token and typed confirmation. Kill switch, fresh circuit breaker, risk limits, idempotent client order ids, trader-memory-core recording. Experimental | <span class="badge badge-optional">Alpaca Optional</span> |
 | **[VCP Intraday Entry]({{ '/en/skills/vcp-intraday-entry/' | relative_url }})** | Checks a frozen daily VCP plan against completed US 5-minute bars and same-slot relative volume (close above pivot, upper 40% of range, RVOL >= 1.5x). Offline signal, replay and alert-only live modes; never submits orders. Beta | <span class="badge badge-free">No API</span> |
 | **[Parabolic Short Trade Planner]({{ '/en/skills/parabolic-short-trade-planner/' | relative_url }})** | Daily Parabolic Short screener (5-factor weighted score) plus pre-market plan generator that emits three conditional triggers per candidate (5-min ORL break, first red 5-min, VWAP fail). Alpaca ETB-only short check via `requests` (no SDK), SEC Rule 201 SSR tracker, blocking vs advisory manual confirmation reasons | <span class="badge badge-api">FMP Required</span> <span class="badge badge-optional">Alpaca Optional</span> |
 | **[Exposure Coach]({{ '/en/skills/exposure-coach/' | relative_url }})** | Synthesizes outputs from breadth, regime, top-risk, and flow skills into a one-page Market Posture summary with net exposure ceiling (0-100%), growth-vs-value bias, and NEW_ENTRY_ALLOWED / REDUCE_ONLY / CASH_PRIORITY recommendation | <span class="badge badge-free">No API</span> |
@@ -417,5 +419,6 @@ A comprehensive catalog of all 86 Claude Trading Skills organized by category. B
 | Exit Manager | -- | -- | -- |
 | Trading Strategy Auditor | -- | -- | -- |
 | Trade Signal Builder | -- | -- | -- |
+| Order Executor | -- | -- | Optional |
 
 "--" means not required. "Required" means the skill cannot run without that provider; "Recommended" means the provider is the preferred path but a fallback exists; "Optional" means it only enhances functionality.

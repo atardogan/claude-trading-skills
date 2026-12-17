@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | テストあり | テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 86 | 63 | 16 | 3 | 83 | 83 | 0 |
+| 87 | 63 | 16 | 3 | 84 | 84 | 0 |
 
 ## テストカバレッジ
 
@@ -37,7 +37,7 @@ generated: true
 |---|---:|
 | FMP | 35 |
 | FINVIZ | 4 |
-| ALPACA | 2 |
+| ALPACA | 3 |
 | その他の外部プロバイダ | 8 |
 | オフライン（外部データなし） | 41 |
 
@@ -113,6 +113,7 @@ generated: true
 | **MT5 Robot Tester** (`mt5-robot-tester`) | ベータ | はい | はい | 79.0% |
 | **News Reaction Failure Analyzer** (`news-reaction-failure-analyzer`) | 本番 | はい | はい | 92.7% |
 | **Options Strategy Advisor** (`options-strategy-advisor`) | 本番 | はい | はい | 80.2% |
+| **Order Executor** (`order-executor`) | その他 (experimental) | はい | はい | not yet measured |
 | **Pair Trade Screener** (`pair-trade-screener`) | 本番 | はい | はい | 94.8% |
 | **Parabolic Short Trade Planner** (`parabolic-short-trade-planner`) | 本番 | はい | はい | 79.1% |
 | **PEAD Screener** (`pead-screener`) | 本番 | はい | はい | 88.3% |

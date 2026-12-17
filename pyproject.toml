@@ -126,6 +126,7 @@ testpaths = [
     "skills/mt5-robot-tester/scripts/tests",
     "skills/news-reaction-failure-analyzer/scripts/tests",
     "skills/options-strategy-advisor/scripts/tests",
+    "skills/order-executor/scripts/tests",
     "skills/pair-trade-screener/scripts/tests",
     "skills/parabolic-short-trade-planner/scripts/tests",
     "skills/pead-screener/scripts/tests",

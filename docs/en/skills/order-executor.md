@@ -1,0 +1,122 @@
+---
+layout: default
+title: "Order Executor"
+grand_parent: English
+parent: Skill Guides
+nav_order: 49
+lang_peer: /ja/skills/order-executor/
+permalink: /en/skills/order-executor/
+generated: true
+---
+
+# Order Executor
+{: .no_toc }
+
+Send trade-signal-builder BUY signals to Alpaca as bracket orders (stop-limit entry + stop loss + take profit) behind safety locks - dry-run by default, then paper; live only with an explicit flag, an environment token and a typed terminal confirmation. Enforces kill switch, fresh circuit breaker, per-trade/position/run risk limits, whole shares, market clock, idempotent client_order_id, and records every order in trader-memory-core. Use when the user wants to preview or place the orders from a trade_signals JSON.
+{: .fs-6 .fw-300 }
+
+<span class="badge badge-free">No API</span> <span class="badge badge-optional">Alpaca Optional</span>
+
+[Download Skill Package (.skill)](https://github.com/tradermonty/claude-trading-skills/raw/main/skill-packages/order-executor.skill){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
+[View Source on GitHub](https://github.com/tradermonty/claude-trading-skills/tree/main/skills/order-executor){: .btn .fs-5 .mb-4 .mb-md-0 }
+
+<details open markdown="block">
+  <summary>Table of Contents</summary>
+  {: .text-delta }
+- TOC
+{:toc}
+</details>
+
+---
+
+## 1. Overview
+
+Turn a `trade_signals_*.json` file from `trade-signal-builder` into Alpaca bracket orders. The executor previews by default and places nothing until the mode is changed. Every lock below fails closed. The signals are the mechanical output of the user's own rules; this skill is not investment advice.
+
+**Live mode is run by the user, never by Claude.** Claude may run `dry-run` and, when the user asks, `paper`. Claude never sets the live token, never answers the live confirmation prompt, and never runs `--mode live`.
+
+---
+
+## 2. When to Use
+
+- The user has a `trade_signals_*.json` and wants to see the exact orders (dry-run)
+- The user asks to place those orders in the Alpaca paper account
+- The user wants to check why a signal was not sent
+
+---
+
+## 3. Prerequisites
+
+- `requirements.txt` installed (`requests`; `tzdata` on Windows)
+- For paper/live: `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` in the environment or a git-ignored `.env` passed with `--env-file .env`. Keys are never printed and never committed.
+- For paper/live: a `circuit_breaker_decision_*.json` from `drawdown-circuit-breaker` dated today (America/New_York)
+- trader-memory-core in the same repository (orders are recorded there)
+
+---
+
+## 4. Quick Start
+
+```bash
+python3 skills/order-executor/scripts/execute_orders.py \
+  --signals reports/trade_signals_YYYY-MM-DD_HHMMSS.json \
+  --output-dir reports/
+```
+
+---
+
+## 5. Workflow
+
+### Step 1: Preview (dry-run, default)
+
+```bash
+python3 skills/order-executor/scripts/execute_orders.py \
+  --signals reports/trade_signals_YYYY-MM-DD_HHMMSS.json \
+  --output-dir reports/
+```
+
+No network call is made. Present each order: symbol, qty, entry stop/limit, stop loss, take profit, and every blocked signal with its reason.
+
+### Step 2: Paper
+
+Only after the user asks:
+
+```bash
+python3 skills/order-executor/scripts/execute_orders.py \
+  --signals reports/trade_signals_YYYY-MM-DD_HHMMSS.json \
+  --circuit-breaker reports/circuit_breaker_decision_YYYY-MM-DD_HHMMSS.json \
+  --mode paper --env-file .env --output-dir reports/
+```
+
+Paper mode refuses keys marked `ALPACA_PAPER=false`.
+
+### Step 3: Live (user only)
+
+The user runs this in their own terminal after several weeks of paper results:
+
+```bash
+# set ORDER_EXECUTOR_ALLOW_LIVE=I_ACCEPT_REAL_MONEY_RISK and ALPACA_PAPER=false first
+python3 skills/order-executor/scripts/execute_orders.py \
+  --signals reports/trade_signals_YYYY-MM-DD_HHMMSS.json \
+  --circuit-breaker reports/circuit_breaker_decision_YYYY-MM-DD_HHMMSS.json \
+  --mode live --output-dir reports/
+```
+
+The script lists the orders and sends them only when `LIVE <n>` is typed on an interactive terminal.
+
+### Step 4: After fills
+
+Each submitted order is a trader-memory-core thesis in `ENTRY_READY`. When the entry fills, record it with trader-memory-core `open-position`; on exit use `close` so `drawdown-circuit-breaker` sees realized P&L.
+
+---
+
+## 6. Resources
+
+**References:**
+
+- `skills/order-executor/references/safety_model.md`
+
+**Scripts:**
+
+- `skills/order-executor/scripts/alpaca_broker.py`
+- `skills/order-executor/scripts/execute_orders.py`
+- `skills/order-executor/scripts/memory_recorder.py`

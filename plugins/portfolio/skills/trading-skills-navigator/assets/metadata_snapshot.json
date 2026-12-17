@@ -980,6 +980,31 @@
       "timeframe": "event-driven"
     },
     {
+      "category": "trade-planning",
+      "difficulty": "advanced",
+      "display_name": "Order Executor",
+      "id": "order-executor",
+      "integrations": [
+        {
+          "id": "alpaca",
+          "requirement": "optional",
+          "type": "broker"
+        },
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Run on demand by the user after trade-signal-builder; sends broker orders only in paper or explicitly unlocked live mode, so it is kept out of automated workflow manifests.",
+        "type": "standalone"
+      },
+      "status": "experimental",
+      "summary": "Send trade-signal-builder BUY signals to Alpaca as stop-limit bracket orders behind safety locks (dry-run default, paper, user-only live), with kill switch, risk limits, idempotent client order ids and trader-memory-core recording.",
+      "timeframe": "event-driven"
+    },
+    {
       "category": "advanced-satellite",
       "difficulty": "advanced",
       "display_name": "Pair Trade Screener",

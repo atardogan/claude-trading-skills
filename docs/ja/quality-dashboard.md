@@ -37,7 +37,7 @@ generated: true
 |---|---:|
 | FMP | 35 |
 | FINVIZ | 4 |
-| ALPACA | 3 |
+| ALPACA | 4 |
 | その他の外部プロバイダ | 8 |
 | オフライン（外部データなし） | 41 |
 

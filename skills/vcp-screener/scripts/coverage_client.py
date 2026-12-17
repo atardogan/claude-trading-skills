@@ -4,8 +4,18 @@ from __future__ import annotations
 
 import math
 import os
+import sys
 from datetime import date
 
+import requests
+from alpaca_data import (
+    bars_to_history,
+    bars_to_quote,
+    fetch_bars,
+    fetch_constituents,
+    to_alpaca_symbol,
+    window,
+)
 from fmp_client import FMPClient
 
 # The longest RS return needs 252 sessions plus its initial close; the
@@ -159,3 +169,102 @@ def history_problem(rows, *, benchmark=False, check_values=True, min_rows=MIN_SC
         if not benchmark and not _valid_number(row["volume"], positive=False):
             return "invalid_data"
     return None
+
+
+class AlpacaCoverageClient(CoverageFMPClient):
+    """FMP_PLAN=free with Alpaca keys: quotes and histories come from Alpaca daily bars.
+
+    No FMP call is made for quotes or histories. Missing symbols are recorded in
+    ``coverage_failures`` with the same reason codes the FMP path uses.
+    """
+
+    data_source = "alpaca"
+    QUOTE_SESSIONS = 300  # one request window covers the quote and a 260-session history
+
+    def __init__(self, *, alpaca_key, alpaca_secret, api_key=None, session=None, now=None):
+        super().__init__(api_key=api_key or os.getenv("FMP_API_KEY") or "none", plan="free")
+        self._alpaca_key = alpaca_key
+        self._alpaca_secret = alpaca_secret
+        self._alpaca_session = session or requests.Session()
+        self._now = now
+        self._bars = {}
+        self._window = {}
+        self._names = {}
+        self.alpaca_requests = 0
+        self.alpaca_feed = None
+
+    def _fetch(self, symbols, sessions):
+        start, end = window(sessions, self._now)
+        try:
+            bars, feed, count = fetch_bars(
+                self._alpaca_session,
+                [to_alpaca_symbol(s) for s in symbols],
+                key=self._alpaca_key,
+                secret=self._alpaca_secret,
+                start=start,
+                end=end,
+            )
+        except (RuntimeError, requests.exceptions.RequestException) as exc:
+            print(f"WARN: Alpaca daily bars unavailable: {exc}", file=sys.stderr)
+            return
+        self.alpaca_requests += count
+        self.alpaca_feed = feed
+        for symbol in symbols:
+            self._window[symbol] = sessions
+            self._bars[symbol] = bars.get(to_alpaca_symbol(symbol), [])
+
+    def get_sp500_constituents(self):
+        try:
+            rows = fetch_constituents(self._alpaca_session)
+        except (requests.exceptions.RequestException, ValueError) as exc:
+            print(f"WARN: S&P 500 constituents unavailable: {exc}", file=sys.stderr)
+            return None
+        self._names = {r["symbol"]: r["name"] for r in rows}
+        return rows
+
+    def get_batch_quotes(self, symbols):
+        wanted = [s for s in dict.fromkeys([*symbols, "SPY"]) if s not in self._window]
+        if wanted:
+            self._fetch(wanted, self.QUOTE_SESSIONS)
+        results = {}
+        for symbol in symbols:
+            quote = bars_to_quote(symbol, self._bars.get(symbol, []), self._names.get(symbol))
+            if quote:
+                results[symbol] = quote
+                self.coverage_failures.pop(("quote", symbol), None)
+            else:
+                self.coverage_failures[("quote", symbol)] = "missing_data"
+        return results
+
+    def get_quote(self, symbols):
+        quotes = self.get_batch_quotes([s for s in symbols.split(",") if s])
+        return list(quotes.values()) or None
+
+    def get_historical_prices(self, symbol, days=365):
+        if self._window.get(symbol, 0) < days:
+            self._fetch([symbol], max(days, self.QUOTE_SESSIONS))
+        data = bars_to_history(symbol, self._bars.get(symbol, []), days)
+        if data:
+            self.coverage_failures.pop(("historical", symbol), None)
+        else:
+            self.coverage_failures[("historical", symbol)] = "missing_data"
+        return data
+
+    def get_api_stats(self):
+        stats = super().get_api_stats()
+        stats.update(
+            data_source="alpaca",
+            alpaca_requests=self.alpaca_requests,
+            alpaca_feed=self.alpaca_feed,
+        )
+        return stats
+
+
+def make_client(api_key=None, env=None):
+    """Pick the data client: Alpaca bars on FMP_PLAN=free with Alpaca keys, else FMP."""
+    env = os.environ if env is None else env
+    plan = fmp_plan(env)
+    key, secret = env.get("ALPACA_API_KEY"), env.get("ALPACA_SECRET_KEY")
+    if plan == "free" and key and secret:
+        return AlpacaCoverageClient(alpaca_key=key, alpaca_secret=secret, api_key=api_key)
+    return CoverageFMPClient(api_key=api_key, plan=plan)

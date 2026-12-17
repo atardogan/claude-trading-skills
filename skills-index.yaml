@@ -2678,6 +2678,10 @@ skills:
     type: market_data
     requirement: required
     note: S&P 500 or US-listed (--universe-us) OHLCV via FMP; quote requests can be refused on a Basic key (HTTP 402/403), so a paid FMP plan may be needed
+  - id: alpaca
+    type: market_data
+    requirement: optional
+    note: With FMP_PLAN=free and Alpaca keys, quotes and daily histories come from Alpaca's free market-data plan; build_watchlist.py ranks S&P 500 trend-template passes from the same bars
   inputs:
   - sp500_ohlcv
   outputs:

@@ -37,7 +37,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 |---|---:|
 | FMP | 35 |
 | FINVIZ | 4 |
-| ALPACA | 3 |
+| ALPACA | 4 |
 | other external provider | 8 |
 | offline (no external data source) | 41 |
 

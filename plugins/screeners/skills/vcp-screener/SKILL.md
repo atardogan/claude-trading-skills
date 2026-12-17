@@ -20,7 +20,13 @@ Screen S&P 500 stocks for Mark Minervini's Volatility Contraction Pattern (VCP),
 
 - FMP API key (set `FMP_API_KEY` environment variable or pass `--api-key`)
 - The 250 calls/day free-plan budget covers default screening (top 100 candidates), but the free plan can refuse quote requests (HTTP 402/403); the run then reports a plan restriction instead of VCP candidates, and a paid plan may be needed (see `docs/en/getting-started.md#fmp-plans`)
-- Free (Basic) keys refuse multi-symbol quotes but serve one symbol per request. Set `FMP_PLAN=free` to request quotes one at a time, and keep `--universe` to about 100 symbols (the run warns above that). On a paid plan leave `FMP_PLAN` unset; nothing else changes
+- Free (Basic) FMP keys serve quotes and histories only for a short list of popular symbols. Set `FMP_PLAN=free` with `ALPACA_API_KEY` / `ALPACA_SECRET_KEY` to take quotes and daily histories from Alpaca's free market-data plan instead (no FMP calls). Without Alpaca keys, `FMP_PLAN=free` asks FMP one symbol at a time and warns above about 100 symbols. On a paid FMP plan leave `FMP_PLAN` unset; nothing else changes
+- Build a rule-based watchlist from the same Alpaca bars (S&P 500 trend-template passes ranked by 3/6/9/12-month return), then screen it:
+
+  ```bash
+  python3 skills/vcp-screener/scripts/build_watchlist.py --top 80 --output state/watchlist.txt
+  python3 skills/vcp-screener/scripts/screen_vcp.py --universe $(cat state/watchlist.txt) --output-dir reports/
+  ```
 - Paid tier recommended for full S&P 500 screening (`--full-sp500`)
 - `--universe-us` screens US-listed common stocks and ADRs (NYSE, NASDAQ, AMEX; price > $10,
   daily volume > 200,000) from the FMP `stable/company-screener` endpoint, about 2,300 names.

@@ -58,7 +58,7 @@ from coverage_client import (
     history_problem,
     quote_problem,
 )
-from coverage_client import CoverageFMPClient as FMPClient
+from coverage_client import make_client as FMPClient
 from evaluation_coverage import build_evaluation_coverage
 from report_generator import generate_json_report, generate_markdown_report
 from scorer import calculate_composite_score
@@ -827,6 +827,9 @@ def run_historical(args, client) -> None:
 def _warn_free_plan_budget(client, symbols) -> None:
     """FMP_PLAN=free: say quotes go one by one and warn when the list exceeds the budget."""
     if getattr(client, "plan", "paid") != "free":
+        return
+    if getattr(client, "data_source", "fmp") == "alpaca":
+        print(f"  FMP_PLAN=free: quotes and histories from Alpaca daily bars ({len(symbols)})")
         return
     print(f"  FMP_PLAN=free: one quote request per symbol ({len(symbols)} symbols)")
     if len(symbols) > FREE_PLAN_SYMBOL_BUDGET:

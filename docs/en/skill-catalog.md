@@ -142,7 +142,7 @@ A comprehensive catalog of all 87 Claude Trading Skills organized by category. B
 | Skill | Description | API Requirements |
 |-------|-------------|-----------------|
 | **[CANSLIM Screener]({{ '/en/skills/canslim-screener/' | relative_url }})** | Full 7-component CANSLIM growth stock scoring (C, A, N, S, L, I, M). Composite 0-100 ratings with bear market protection. Phase 3 implements 100% of O'Neil's methodology | <span class="badge badge-api">FMP Required</span> |
-| **[VCP Screener]({{ '/en/skills/vcp-screener/' | relative_url }})** | Detects Mark Minervini's Volatility Contraction Pattern on the S&P 500 or all US-listed stocks. Adds a broader setup-candidate tier (relaxed VCP, cup with handle, short base), a Focus List to read first, and a Breakouts Today table, with Finviz chart links | <span class="badge badge-api">FMP Required</span> |
+| **[VCP Screener]({{ '/en/skills/vcp-screener/' | relative_url }})** | Detects Mark Minervini's Volatility Contraction Pattern on the S&P 500 or all US-listed stocks. Adds a broader setup-candidate tier (relaxed VCP, cup with handle, short base), a Focus List to read first, and a Breakouts Today table, with Finviz chart links | <span class="badge badge-api">FMP Required</span> <span class="badge badge-optional">Alpaca Optional</span> |
 | **[Relative Strength Ranker]({{ '/en/skills/relative-strength-ranker/' | relative_url }})** | Ranks a complete declared US-stock roster using aligned adjusted prices, multi-period returns, and actual 0-100 percentiles. Preserves original ranks after display filters and audits coverage. Offline snapshot calculation with optional FMP acquisition; beta | <span class="badge badge-optional">FMP Optional</span> |
 | **[Stockbee Momentum Burst Screener]({{ '/en/skills/stockbee-momentum-burst-screener/' | relative_url }})** | Stockbee-style short-term momentum burst screening: 4% breakout, dollar breakout, and range-expansion triggers scored 0-100 (A/B/Watch) with setup-quality and risk-distance filters. Candidate generation only — routes survivors to technical-analyst and position-sizer | <span class="badge badge-api">FMP Required</span> <span class="badge badge-optional">Local JSON Optional</span> |
 | **[Stockbee Exhaustion Hammer Screener]({{ '/en/skills/stockbee-exhaustion-hammer-screener/' | relative_url }})** | Stockbee-style selling-exhaustion hammer screening for liquid stocks with prior momentum, pullback depth, undercut/reclaim behavior, long lower-wick reversal geometry, and risk-distance filters. Candidate generation only | <span class="badge badge-api">FMP Required</span> <span class="badge badge-optional">Local JSON Optional</span> |
@@ -413,7 +413,7 @@ A comprehensive catalog of all 87 Claude Trading Skills organized by category. B
 | US Undervalued Growth Screener | Recommended | -- | -- |
 | Value Dividend Screener | Required | Recommended | -- |
 | VCP Intraday Entry | -- | -- | -- |
-| VCP Screener | Required | -- | -- |
+| VCP Screener | Required | -- | Optional |
 | Volatility Target Sizer | -- | -- | -- |
 | Weekly Performance Digest | -- | -- | -- |
 | Exit Manager | -- | -- | -- |

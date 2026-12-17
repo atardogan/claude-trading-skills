@@ -142,7 +142,7 @@ permalink: /ja/skill-catalog/
 | スキル | 説明 | API要件 |
 |--------|------|---------|
 | **CANSLIM Screener** | William O'NeilのCANSLIM手法で成長株を7コンポーネントスコアリング。四半期決算、年次成長、新高値、需給、リーダーシップ、機関投資家、市場方向を分析 | <span class="badge badge-api">FMP必須</span> |
-| **VCP Screener** | Mark MinerviniのVolatility Contraction Pattern を、S&P 500 か米国の上場株全体から検出。広い候補の層（ゆるめた VCP、カップ・ウィズ・ハンドル、急騰後の短いベース）、先に見る Focus List、今日の上抜けの表を出し、Finviz のチャートの URL も付く | <span class="badge badge-api">FMP必須</span> |
+| **VCP Screener** | Mark MinerviniのVolatility Contraction Pattern を、S&P 500 か米国の上場株全体から検出。広い候補の層（ゆるめた VCP、カップ・ウィズ・ハンドル、急騰後の短いベース）、先に見る Focus List、今日の上抜けの表を出し、Finviz のチャートの URL も付く | <span class="badge badge-api">FMP必須</span> <span class="badge badge-optional">Alpaca任意</span> |
 | **[Relative Strength Ranker]({{ '/ja/skills/relative-strength-ranker/' | relative_url }})** | 明示した米国株リスト全体を、営業日を揃えた調整済み価格と複数期間リターンで順位付け。実際の0〜100パーセンタイル、表示フィルター後も保持する元の順位、取得範囲の監査を提供。保存済みスナップショットで計算でき、FMP取得は任意。Beta | <span class="badge badge-optional">FMP任意</span> |
 | **Stockbee Momentum Burst Screener** | Stockbee型の短期モメンタムバースト候補をスクリーニング。4%ブレイクアウト、ドルブレイクアウト、レンジ拡大トリガーをセットアップ品質・リスク幅で0-100点（A/B/Watch）評価。候補生成専用で technical-analyst / position-sizer に接続 | <span class="badge badge-api">FMP必須</span> <span class="badge badge-optional">ローカルJSON任意</span> |
 | **[Stockbee Exhaustion Hammer Screener]({{ '/ja/skills/stockbee-exhaustion-hammer-screener/' | relative_url }})** | Stockbee型の売り枯れハンマー候補をスクリーニング。流動性、直前モメンタム、押し目の深さ、undercut/reclaim、長い下ヒゲ、終値位置、ストップまでのリスクを評価する候補生成専用スキル | <span class="badge badge-api">FMP必須</span> <span class="badge badge-optional">ローカルJSON任意</span> |
@@ -412,7 +412,7 @@ permalink: /ja/skill-catalog/
 | US Undervalued Growth Screener | 推奨 | - | - |
 | Value Dividend Screener | 必須 | 推奨 | - |
 | VCP Intraday Entry | - | - | - |
-| VCP Screener | 必須 | - | - |
+| VCP Screener | 必須 | - | 任意 |
 | Volatility Target Sizer | - | - | - |
 | Weekly Performance Digest | - | - | - |
 | Trade Signal Builder | - | - | - |

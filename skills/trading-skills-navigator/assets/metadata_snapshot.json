@@ -1847,6 +1847,11 @@
           "id": "fmp",
           "requirement": "required",
           "type": "market_data"
+        },
+        {
+          "id": "alpaca",
+          "requirement": "optional",
+          "type": "market_data"
         }
       ],
       "operational_role": {

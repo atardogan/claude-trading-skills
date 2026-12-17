@@ -51,7 +51,13 @@ from calculators.vcp_pattern_calculator import (
     find_vcp_price_gaps,
 )
 from calculators.volume_pattern_calculator import calculate_volume_pattern
-from coverage_client import MIN_SCREEN_HISTORY, failure_reason, history_problem, quote_problem
+from coverage_client import (
+    FREE_PLAN_SYMBOL_BUDGET,
+    MIN_SCREEN_HISTORY,
+    failure_reason,
+    history_problem,
+    quote_problem,
+)
 from coverage_client import CoverageFMPClient as FMPClient
 from evaluation_coverage import build_evaluation_coverage
 from report_generator import generate_json_report, generate_markdown_report
@@ -818,6 +824,20 @@ def run_historical(args, client) -> None:
     print()
 
 
+def _warn_free_plan_budget(client, symbols) -> None:
+    """FMP_PLAN=free: say quotes go one by one and warn when the list exceeds the budget."""
+    if getattr(client, "plan", "paid") != "free":
+        return
+    print(f"  FMP_PLAN=free: one quote request per symbol ({len(symbols)} symbols)")
+    if len(symbols) > FREE_PLAN_SYMBOL_BUDGET:
+        print(
+            f"WARNING: {len(symbols)} symbols exceed the free-plan budget of "
+            f"{FREE_PLAN_SYMBOL_BUDGET} (250 calls/day); pass a shorter --universe "
+            "or remove FMP_PLAN=free on a paid plan.",
+            file=sys.stderr,
+        )
+
+
 def main():
     args = parse_arguments()
 
@@ -889,6 +909,7 @@ def main():
     universe_desc = f"{universe_label} ({len(symbols)} stocks)"
     outcomes = {sym: "missing_data" for sym in symbols}
     price_bar_gap_exclusions = []
+    _warn_free_plan_budget(client, symbols)
 
     # Build sector/name lookup
     sector_map = {}

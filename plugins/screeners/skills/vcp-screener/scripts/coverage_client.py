@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 from datetime import date
 
 from fmp_client import FMPClient
@@ -11,14 +12,37 @@ from fmp_client import FMPClient
 # 200-session moving-average comparison also needs 22 earlier sessions.
 MIN_SCREEN_HISTORY = 253
 
+# FMP Basic (free) keys refuse multi-symbol quote requests (HTTP 402) but
+# serve one symbol per request; the daily allowance is 250 calls. One screen
+# costs about one quote per symbol plus one history per pre-filter pass.
+FREE_PLAN_SYMBOL_BUDGET = 100
+
+
+def fmp_plan(env=None) -> str:
+    """Return "free" when FMP_PLAN=free, else "paid" (the unchanged default)."""
+    env = os.environ if env is None else env
+    return "free" if str(env.get("FMP_PLAN", "")).strip().lower() == "free" else "paid"
+
 
 class CoverageFMPClient(FMPClient):
     """Retain only reason codes, never provider bodies, keys or request URLs."""
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, plan=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.plan = plan or fmp_plan()
         self.coverage_failures = {}
         self._coverage_attempts = []
+
+    def get_batch_quotes(self, symbols):
+        """Paid plans keep the generated batching; the free plan asks one symbol at a time."""
+        if self.plan != "free":
+            return super().get_batch_quotes(symbols)
+        results = {}
+        for symbol in symbols:
+            for quote in self.get_quote(symbol) or []:
+                if isinstance(quote, dict) and quote.get("symbol"):
+                    results[quote["symbol"]] = quote
+        return results
 
     def _warn_fallback(self, base_url, is_last, reason):
         if reason:

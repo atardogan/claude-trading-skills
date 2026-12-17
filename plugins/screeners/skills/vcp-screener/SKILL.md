@@ -20,6 +20,7 @@ Screen S&P 500 stocks for Mark Minervini's Volatility Contraction Pattern (VCP),
 
 - FMP API key (set `FMP_API_KEY` environment variable or pass `--api-key`)
 - The 250 calls/day free-plan budget covers default screening (top 100 candidates), but the free plan can refuse quote requests (HTTP 402/403); the run then reports a plan restriction instead of VCP candidates, and a paid plan may be needed (see `docs/en/getting-started.md#fmp-plans`)
+- Free (Basic) keys refuse multi-symbol quotes but serve one symbol per request. Set `FMP_PLAN=free` to request quotes one at a time, and keep `--universe` to about 100 symbols (the run warns above that). On a paid plan leave `FMP_PLAN` unset; nothing else changes
 - Paid tier recommended for full S&P 500 screening (`--full-sp500`)
 - `--universe-us` screens US-listed common stocks and ADRs (NYSE, NASDAQ, AMEX; price > $10,
   daily volume > 200,000) from the FMP `stable/company-screener` endpoint, about 2,300 names.

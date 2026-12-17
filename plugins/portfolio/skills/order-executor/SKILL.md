@@ -67,6 +67,17 @@ The script lists the orders and sends them only when `LIVE <n>` is typed on an i
 
 Each submitted order is a trader-memory-core thesis in `ENTRY_READY`. When the entry fills, record it with trader-memory-core `open-position`; on exit use `close` so `drawdown-circuit-breaker` sees realized P&L.
 
+### Step 5: Back up records
+
+Journals, theses and reports live in git-ignored `state/` and `reports/` and cannot be downloaded again. Copy them to a folder outside the repository before changing plans, machines or brokers, and regularly during paper trading:
+
+```bash
+python3 skills/order-executor/scripts/backup_trading_data.py --dest ../trading-backups
+python3 skills/order-executor/scripts/backup_trading_data.py --verify ../trading-backups/trading-backup_YYYY-MM-DD_HHMMSS
+```
+
+Each backup is a new timestamped folder with a SHA-256 manifest and the FMP plan in use. `.env` files are never copied; keep keys in a password manager. Market data is not backed up because any FMP plan can fetch it again.
+
 ## Safety Locks
 
 | Lock | Behaviour |
@@ -97,4 +108,5 @@ Exit codes: `0` ok, `1` input or broker error before sending, `2` missing depend
 - `scripts/execute_orders.py` - CLI and `execute()` engine
 - `scripts/alpaca_broker.py` - Alpaca Trading API v2 calls used
 - `scripts/memory_recorder.py` - trader-memory-core recording
+- `scripts/backup_trading_data.py` - Verified backups of `state/` and `reports/`
 - `references/safety_model.md` - Why each lock exists and how to operate the kill switch

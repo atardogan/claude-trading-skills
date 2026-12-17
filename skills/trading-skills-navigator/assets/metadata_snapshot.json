@@ -1572,6 +1572,26 @@
       "timeframe": "event-driven"
     },
     {
+      "category": "trade-planning",
+      "difficulty": "intermediate",
+      "display_name": "Trade Signal Builder",
+      "id": "trade-signal-builder",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Run on demand after breakout-trade-planner to produce one gated signal artifact for manual entry or order-executor; not yet part of a canonical workflow manifest.",
+        "type": "standalone"
+      },
+      "status": "experimental",
+      "summary": "Combine a breakout trade plan with the circuit breaker and optional discipline gate into a gated BUY signal list (entry trigger, limit, stop, target, whole shares) with blocked reasons; no broker calls.",
+      "timeframe": "event-driven"
+    },
+    {
       "category": "trade-memory",
       "difficulty": "beginner",
       "display_name": "Trader Memory Core",

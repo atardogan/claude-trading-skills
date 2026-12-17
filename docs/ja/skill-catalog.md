@@ -10,7 +10,7 @@ permalink: /ja/skill-catalog/
 # スキル一覧
 {: .no_toc }
 
-全85個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
+全86個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
 {: .fs-6 .fw-300 }
 
 > 検索は英語スキル名（"CANSLIM", "VCP", "FinViz"等）での検索を推奨します。日本語の部分一致検索は制限があります。
@@ -119,6 +119,7 @@ permalink: /ja/skill-catalog/
 | `theme-detector` | `workflow_step` | — |
 | `trade-hypothesis-ideator` | `workflow_step` | — |
 | `trade-performance-coach` | `workflow_step` | — |
+| `trade-signal-builder` | `standalone` | Run on demand after breakout-trade-planner to produce one gated signal artifact for manual entry or order-executor; not yet part of a canonical workflow manifest. |
 | `trader-memory-core` | `workflow_step` | — |
 | `trading-skills-navigator` | `standalone` | Acts as the direct user on-ramp that recommends, but does not join, workflows. |
 | `trading-strategy-auditor` | `research_only` | — |
@@ -211,6 +212,7 @@ permalink: /ja/skill-catalog/
 | **[Futures Position Sizer]({{ '/ja/skills/futures-position-sizer/' | relative_url }})** | 方向・エントリー・ストップから先物のコントラクト数を計算。検証済みの23銘柄契約仕様テーブル（乗数・ティックサイズ・ティック価値）を使用し、明示フラグまたはcontrarian-setup-gateのREADY_FOR_PLAN引き継ぎに対応。Beta。オフラインで動作 | <span class="badge badge-free">API不要</span> |
 | **[Volatility Target Sizer]({{ '/ja/skills/volatility-target-sizer/' | relative_url }})** | 利用者が用意した価格 CSV から、目標ボラティリティに合わせた保有比率と売買数量を計算。上限、売買不要バンド、任意のトレンド倍率、固定ウェイトのポートフォリオモードを備える。保有比率の算術のみで、すべてのパラメータは利用者の入力。ローカル計算のみ | <span class="badge badge-free">API不要</span> |
 | **[Breakout Trade Planner]({{ '/ja/skills/breakout-trade-planner/' | relative_url }})** | VCPスクリーナー出力からミネルヴィニ式ブレイクアウトトレードプランを生成。worst-case entryベースのGate、stop-limit bracketテンプレート（pre_place / post_confirm）、ポートフォリオヒート管理 | <span class="badge badge-free">API不要</span> |
+| **[Trade Signal Builder]({{ '/ja/skills/trade-signal-builder/' | relative_url }})** | ブレイクアウトトレードプランをサーキットブレーカーと任意の規律ゲートで絞り込み、BUYシグナル一覧（エントリートリガー、指値、ストップ、ターゲット、整数株数）と除外理由を出力。ルールの機械的な出力であり投資助言ではない。ブローカーには接続しない。Experimental | <span class="badge badge-free">API不要</span> |
 | **[VCP Intraday Entry]({{ '/ja/skills/vcp-intraday-entry/' | relative_url }})** | 凍結した日足の VCP プランを、確定済みの米国 5 分足と同じ時間枠の相対出来高で確認します（ピボット超えの終値、レンジ上位 40%、RVOL 1.5 倍以上）。オフラインの signal と replay、アラートのみの live モードがあり、発注はしません。Beta | <span class="badge badge-free">API不要</span> |
 | **[Parabolic Short Trade Planner]({{ '/ja/skills/parabolic-short-trade-planner/' | relative_url }})** | Parabolic Short 候補の日次スクリーナー（5因子加重スコア）と寄り前プラン生成器。候補ごとに3種類のトリガー（5min ORL ブレイク / First Red 5-min / VWAP fail）を条件付きプランとして出力。Alpaca ETB-only ショート確認は `requests` 直叩き（SDK 非依存）、SEC Rule 201 SSR トラッカー、blocking / advisory 分離型 manual confirmation | <span class="badge badge-api">FMP必須</span> <span class="badge badge-optional">Alpaca任意</span> |
 | **[Exposure Coach]({{ '/ja/skills/exposure-coach/' | relative_url }})** | ブレッド、レジーム、トップリスク、フローの各スキル出力を統合し、エクスポージャー上限（0-100%）、グロース/バリュー傾斜、NEW_ENTRY_ALLOWED / REDUCE_ONLY / CASH_PRIORITY推奨を含むマーケットポスチャーサマリーを生成 | <span class="badge badge-free">API不要</span> |
@@ -411,5 +413,6 @@ permalink: /ja/skill-catalog/
 | VCP Screener | 必須 | - | - |
 | Volatility Target Sizer | - | - | - |
 | Weekly Performance Digest | - | - | - |
+| Trade Signal Builder | - | - | - |
 
 「-」は不要を意味します。「必須」はそのプロバイダーなしでは実行できないこと、「推奨」は代替手段があるものの優先される経路であること、「任意」は機能強化にのみ使用することを意味します。

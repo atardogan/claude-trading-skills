@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | テストあり | テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 85 | 63 | 16 | 3 | 82 | 82 | 0 |
+| 86 | 63 | 16 | 3 | 83 | 83 | 0 |
 
 ## テストカバレッジ
 
@@ -39,7 +39,7 @@ generated: true
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
-| オフライン（外部データなし） | 40 |
+| オフライン（外部データなし） | 41 |
 
 ## ベータパイプライン
 
@@ -139,6 +139,7 @@ generated: true
 | **Theme Detector** (`theme-detector`) | 本番 | はい | はい | 89.0% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | 本番 | はい | はい | 73.6% |
 | **Trade Performance Coach** (`trade-performance-coach`) | ベータ | はい | はい | 96.2% |
+| **Trade Signal Builder** (`trade-signal-builder`) | その他 (experimental) | はい | はい | not yet measured |
 | **Trader Memory Core** (`trader-memory-core`) | 本番 | はい | はい | 89.0% |
 | **Trading Skills Navigator** (`trading-skills-navigator`) | 本番 | はい | はい | 86.1% |
 | **Trading Strategy Auditor** (`trading-strategy-auditor`) | ベータ | はい | はい | not yet measured |

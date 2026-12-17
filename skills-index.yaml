@@ -2360,6 +2360,32 @@ skills:
   workflows:
   - monthly-performance-review
   - trade-memory-loop
+- id: trade-signal-builder
+  display_name: Trade Signal Builder
+  category: trade-planning
+  status: experimental
+  operational_role:
+    type: standalone
+    rationale: Run on demand after breakout-trade-planner to produce one gated signal artifact for
+      manual entry or order-executor; not yet part of a canonical workflow manifest.
+  summary: Combine a breakout trade plan with the circuit breaker and optional discipline gate into
+    a gated BUY signal list (entry trigger, limit, stop, target, whole shares) with blocked reasons;
+    no broker calls.
+  timeframe: event-driven
+  difficulty: intermediate
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Reads breakout-trade-planner, drawdown-circuit-breaker and pre-trade-discipline-gate JSON;
+      pure calculation, works offline
+  inputs:
+  - entry_plan
+  - circuit_breaker_decision
+  - pre_trade_discipline_decision
+  outputs:
+  - trade_signal_list
+  workflows: []
 - id: trader-memory-core
   display_name: Trader Memory Core
   category: trade-memory

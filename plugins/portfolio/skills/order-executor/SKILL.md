@@ -26,6 +26,17 @@ Turn a `trade_signals_*.json` file from `trade-signal-builder` into Alpaca brack
 
 ## Workflow
 
+### Daily chain in one command
+
+`run_daily_pipeline.py` loads `.env`, builds the watchlist, screens it, plans, checks the circuit breaker, builds signals and runs the executor (dry-run unless `--mode paper`), then backs up when `--backup-dest` is given. It stops at the first failing step and refuses keys marked `ALPACA_PAPER=false`; it has no live mode.
+
+```bash
+python3 skills/order-executor/scripts/run_daily_pipeline.py --backup-dest ../trading-backups
+python3 skills/order-executor/scripts/run_daily_pipeline.py --mode paper --backup-dest ../trading-backups
+```
+
+Account size defaults to the Alpaca account equity (`--account-size` overrides).
+
 ### Step 1: Preview (dry-run, default)
 
 ```bash
@@ -109,4 +120,5 @@ Exit codes: `0` ok, `1` input or broker error before sending, `2` missing depend
 - `scripts/alpaca_broker.py` - Alpaca Trading API v2 calls used
 - `scripts/memory_recorder.py` - trader-memory-core recording
 - `scripts/backup_trading_data.py` - Verified backups of `state/` and `reports/`
+- `scripts/run_daily_pipeline.py` - One-command daily chain (dry-run or paper)
 - `references/safety_model.md` - Why each lock exists and how to operate the kill switch

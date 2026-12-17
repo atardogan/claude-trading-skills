@@ -57,14 +57,24 @@ Turn a `trade_signals_*.json` file from `trade-signal-builder` into Alpaca brack
 ## 4. Quick Start
 
 ```bash
-python3 skills/order-executor/scripts/execute_orders.py \
-  --signals reports/trade_signals_YYYY-MM-DD_HHMMSS.json \
-  --output-dir reports/
+python3 skills/order-executor/scripts/run_daily_pipeline.py --backup-dest ../trading-backups
+python3 skills/order-executor/scripts/run_daily_pipeline.py --mode paper --backup-dest ../trading-backups
 ```
 
 ---
 
 ## 5. Workflow
+
+### Daily chain in one command
+
+`run_daily_pipeline.py` loads `.env`, builds the watchlist, screens it, plans, checks the circuit breaker, builds signals and runs the executor (dry-run unless `--mode paper`), then backs up when `--backup-dest` is given. It stops at the first failing step and refuses keys marked `ALPACA_PAPER=false`; it has no live mode.
+
+```bash
+python3 skills/order-executor/scripts/run_daily_pipeline.py --backup-dest ../trading-backups
+python3 skills/order-executor/scripts/run_daily_pipeline.py --mode paper --backup-dest ../trading-backups
+```
+
+Account size defaults to the Alpaca account equity (`--account-size` overrides).
 
 ### Step 1: Preview (dry-run, default)
 
@@ -132,3 +142,4 @@ Each backup is a new timestamped folder with a SHA-256 manifest and the FMP plan
 - `skills/order-executor/scripts/backup_trading_data.py`
 - `skills/order-executor/scripts/execute_orders.py`
 - `skills/order-executor/scripts/memory_recorder.py`
+- `skills/order-executor/scripts/run_daily_pipeline.py`

@@ -36,6 +36,7 @@ from zoneinfo import ZoneInfo
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
 
+from alpaca_fallback import make_client
 from breadth_csv_client import fetch_breadth_200dma
 from calculators.breadth_calculator import calculate_breadth_divergence
 from calculators.defensive_rotation_calculator import (
@@ -370,7 +371,7 @@ def main(argv: Optional[list[str]] = None):
 
     # Initialize FMP client
     try:
-        client = FMPClient(api_key=args.api_key)
+        client = make_client(api_key=args.api_key, fmp_factory=FMPClient)
         print("FMP API client initialized")
     except ValueError as e:
         print(f"ERROR: {e}", file=sys.stderr)

@@ -76,6 +76,8 @@ python3 skills/order-executor/scripts/run_daily_pipeline.py --mode paper --backu
 
 Account size defaults to the Alpaca account equity (`--account-size` overrides).
 
+Before the chain, it runs the market reports (uptrend-analyzer, ftd-detector, macro-regime-detector, market-top-detector) and exposure-coach on whatever they produced, and prints the posture line. The reports are context for the user: a failing report is skipped with a warning, and orders are not changed by the posture. `--skip-market-report` leaves them out.
+
 ### Step 1: Preview (dry-run, default)
 
 ```bash

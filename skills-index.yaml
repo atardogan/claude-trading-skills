@@ -1453,6 +1453,10 @@ skills:
     type: web
     requirement: optional
     note: Public TraderMonty breadth CSV supplement; FMP credentials remain required
+  - id: alpaca
+    type: market_data
+    requirement: optional
+    note: With FMP_PLAN=free and Alpaca keys, ETF and stock quotes and daily histories come from Alpaca's free market-data plan; index symbols (^GSPC, ^VIX) stay on FMP
   inputs:
   - public_market_data_csv
   outputs:

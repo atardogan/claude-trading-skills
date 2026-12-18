@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""One command for the daily chain: watchlist -> VCP screen -> plan -> breaker -> signals -> orders.
+"""One command for the daily chain: market reports, then watchlist -> VCP screen -> plan ->
+breaker -> signals -> orders.
+
+Market reports (uptrend, FTD, macro regime, market top, exposure posture) run
+first and are informational: a failing report is noted and the chain goes on.
 
 Loads missing environment variables from ``.env`` (values are never printed),
 runs each skill's own CLI in order from the repository root, and stops at the
@@ -14,6 +18,7 @@ After the run, a verified backup of ``state/`` and ``reports/`` is written when
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -54,6 +59,65 @@ def run_step(name: str, args: list[str], *, env: dict, runner=subprocess.run) ->
     )
     if proc.returncode != 0:
         raise StepFailed(f"{name} exited with code {proc.returncode}")
+
+
+MARKET_REPORTS = (
+    ("uptrend", "uptrend-analyzer/scripts/uptrend_analyzer.py", "uptrend_analysis_*.json"),
+    ("ftd", "ftd-detector/scripts/ftd_detector.py", "ftd_detector_*.json"),
+    ("regime", "macro-regime-detector/scripts/macro_regime_detector.py", "macro_regime_*.json"),
+    ("top-risk", "market-top-detector/scripts/market_top_detector.py", "market_top_*.json"),
+)
+
+
+def run_market_reports(
+    *, env: dict, reports: Path, started: float, runner=subprocess.run
+) -> dict | None:
+    """Run the market reports, then exposure-coach on whatever they produced.
+
+    Never raises for a failing report: each one is optional context. Returns the
+    exposure posture JSON, or None when it could not be built.
+    """
+    inputs = []
+    for flag, script, pattern in MARKET_REPORTS:
+        try:
+            run_step(
+                f"market report: {flag}",
+                [str(SKILLS / script), "--output-dir", str(reports)],
+                env=env,
+                runner=runner,
+            )
+            inputs += [f"--{flag}", str(newest(reports, pattern, started))]
+        except (StepFailed, OSError, subprocess.TimeoutExpired) as exc:
+            print(f"WARN: market report {flag} skipped: {exc}", flush=True)
+    if not inputs:
+        return None
+    try:
+        run_step(
+            "market report: exposure posture",
+            [
+                str(SKILLS / "exposure-coach/scripts/calculate_exposure.py"),
+                *inputs,
+                "--output-dir",
+                str(reports),
+            ],
+            env=env,
+            runner=runner,
+        )
+        posture_file = newest(reports, "exposure_posture_*.json", started)
+        posture = json.loads(posture_file.read_text(encoding="utf-8"))
+    except (StepFailed, OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        print(f"WARN: exposure posture skipped: {exc}", flush=True)
+        return None
+    print(
+        "Market posture: {rec} | exposure ceiling {ceil}% | confidence {conf} "
+        "(informational, orders are not changed)".format(
+            rec=posture.get("recommendation"),
+            ceil=posture.get("exposure_ceiling_pct"),
+            conf=posture.get("confidence"),
+        ),
+        flush=True,
+    )
+    return posture
 
 
 def account_equity(env: dict) -> float:
@@ -162,6 +226,9 @@ def main(argv: list[str] | None = None, *, runner=subprocess.run) -> int:
     parser.add_argument("--state-dir", default=str(REPO_ROOT / "state"))
     parser.add_argument("--output-dir", default=str(REPO_ROOT / "reports"))
     parser.add_argument("--backup-dest", help="folder outside the repo for a verified backup")
+    parser.add_argument(
+        "--skip-market-report", action="store_true", help="skip the market reports step"
+    )
     args = parser.parse_args(argv)
 
     env = dict(os.environ)
@@ -180,6 +247,8 @@ def main(argv: list[str] | None = None, *, runner=subprocess.run) -> int:
     reports.mkdir(parents=True, exist_ok=True)
     state.mkdir(parents=True, exist_ok=True)
     started = datetime.now(timezone.utc).timestamp()
+    if not args.skip_market_report:
+        run_market_reports(env=env, reports=reports, started=started, runner=runner)
     try:
         account_size = args.account_size or account_equity(env)
         print(f"Account size used: ${account_size:,.2f} | orders: {args.mode}")

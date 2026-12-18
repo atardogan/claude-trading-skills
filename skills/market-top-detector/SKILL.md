@@ -184,6 +184,7 @@ quote endpoints are not point-in-time sources.
 
 **Required:** FMP API key (free tier sufficient: ~33 calls per execution)
 **Optional:** WebSearch data for breadth and sentiment (improves accuracy)
+**Optional:** Alpaca keys with `FMP_PLAN=free`: ETF and stock quotes and daily histories (leading ETFs, sector ETFs, QQQ) come from Alpaca's free daily bars through `scripts/alpaca_fallback.py`, because the FMP free plan refuses most of them. Index symbols (`^GSPC`, `^VIX`) stay on FMP. Without `FMP_PLAN=free` nothing changes.
 
 ## Output Files
 

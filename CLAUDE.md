@@ -274,7 +274,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Market Breadth Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | TraderMonty public CSV; no API key required |
 | **Market Environment Analysis** | ❌ Not used | ❌ Not used | ❌ Not used | Global market data via WebSearch / WebFetch; Optional chart image inputs for technical interpretation |
 | **Market News Analyst** | ❌ Not used | ❌ Not used | ❌ Not used | Web search / fetch |
-| **Market Top Detector** | ✅ Required | ❌ Not used | ❌ Not used | FMP index, ETF and stock data; an API key is required |
+| **Market Top Detector** | ✅ Required | ❌ Not used | 🟡 Optional | FMP index, ETF and stock data; an API key is required |
 | **News Reaction Failure Analyzer** | ✅ Required | ❌ Not used | ❌ Not used | Historical EOD price data; per-symbol coverage varies (ETF proxy fallback documented) |
 | **Options Strategy Advisor** | 🟡 Optional | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
 | **Order Executor** | ❌ Not used | ❌ Not used | 🟡 Optional | Paper and live modes need ALPACA_API_KEY / ALPACA_SECRET_KEY; dry-run needs no credentials |

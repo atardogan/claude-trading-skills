@@ -15,7 +15,23 @@ OUTPUTS = {
     "plan_breakout_trades.py": ("reports", "breakout_trade_plan_1.json", "{}"),
     "check_circuit_breaker.py": ("reports", "circuit_breaker_decision_1.json", "{}"),
     "build_trade_signals.py": ("reports", "trade_signals_1.json", "{}"),
+    "uptrend_analyzer.py": ("reports", "uptrend_analysis_1.json", "{}"),
+    "ftd_detector.py": ("reports", "ftd_detector_1.json", "{}"),
+    "macro_regime_detector.py": ("reports", "macro_regime_1.json", "{}"),
+    "market_top_detector.py": ("reports", "market_top_1.json", "{}"),
+    "calculate_exposure.py": (
+        "reports",
+        "exposure_posture_1.json",
+        '{"recommendation": "CASH_PRIORITY", "exposure_ceiling_pct": 30, "confidence": "LOW"}',
+    ),
 }
+MARKET_SCRIPTS = [
+    "uptrend_analyzer.py",
+    "ftd_detector.py",
+    "macro_regime_detector.py",
+    "market_top_detector.py",
+    "calculate_exposure.py",
+]
 
 
 def _env_file(tmp_path, text):
@@ -42,9 +58,11 @@ def _fake_runner(tmp_path, calls, fail_on=None):
     return run
 
 
-def _args(tmp_path, *extra):
+def _args(tmp_path, *extra, market=False):
     env = _env_file(tmp_path, "ALPACA_API_KEY=k\nALPACA_SECRET_KEY=s\nFMP_PLAN=free\n")
+    skip = [] if market else ["--skip-market-report"]
     return [
+        *skip,
         "--env-file",
         str(env),
         "--account-size",
@@ -136,3 +154,49 @@ def test_stale_outputs_are_not_reused(tmp_path):
         assert "no new" in str(exc)
     else:
         raise AssertionError("stale output reused")
+
+
+def test_market_reports_run_first_and_feed_exposure(tmp_path, capsys):
+    calls = []
+    assert rdp.main(_args(tmp_path, market=True), runner=_fake_runner(tmp_path, calls)) == 0
+    names = [c[0] for c in calls]
+    assert names[:5] == MARKET_SCRIPTS
+    assert names[5] == "build_watchlist.py"
+    exposure_args = calls[4][1]
+    for flag in ("--uptrend", "--ftd", "--regime", "--top-risk"):
+        assert flag in exposure_args
+    out = capsys.readouterr().out
+    assert "Market posture: CASH_PRIORITY | exposure ceiling 30%" in out
+    assert "orders are not changed" in out
+
+
+def test_failed_market_report_does_not_stop_the_chain(tmp_path, capsys):
+    calls = []
+    runner = _fake_runner(tmp_path, calls, fail_on="market_top_detector.py")
+    assert rdp.main(_args(tmp_path, market=True), runner=runner) == 0
+    exposure_args = [c for c in calls if c[0] == "calculate_exposure.py"][0][1]
+    assert "--top-risk" not in exposure_args
+    assert "--uptrend" in exposure_args
+    assert [c[0] for c in calls][-1] == "execute_orders.py"
+    assert "market report top-risk skipped" in capsys.readouterr().out
+
+
+def test_no_market_reports_means_no_exposure_step(tmp_path):
+    calls = []
+
+    def all_fail(cmd, cwd=None, env=None, timeout=None, check=None):
+        script = Path(cmd[1]).name
+        calls.append(script)
+        if script in MARKET_SCRIPTS:
+            return SimpleNamespace(returncode=1)
+        return _fake_runner(tmp_path, [])(cmd, cwd, env, timeout, check)
+
+    assert rdp.main(_args(tmp_path, market=True), runner=all_fail) == 0
+    assert "calculate_exposure.py" not in calls
+    assert calls[-1] == "execute_orders.py"
+
+
+def test_skip_market_report_flag(tmp_path):
+    calls = []
+    assert rdp.main(_args(tmp_path), runner=_fake_runner(tmp_path, calls)) == 0
+    assert not set(MARKET_SCRIPTS) & {c[0] for c in calls}

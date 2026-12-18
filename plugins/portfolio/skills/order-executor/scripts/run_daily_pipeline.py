@@ -11,6 +11,9 @@ first failing step. Orders run in dry-run unless ``--mode paper`` is given.
 Live mode is not offered here: live orders are placed only by the user with
 ``execute_orders.py --mode live`` and its own confirmations.
 
+Each step's start and end is appended to ``state/pipeline_events.jsonl`` (one
+JSON object per line) so the trading office view can follow a run live.
+
 After the run, a verified backup of ``state/`` and ``reports/`` is written when
 ``--backup-dest`` is given.
 """
@@ -40,6 +43,30 @@ class StepFailed(RuntimeError):
     pass
 
 
+EVENTS_NAME = "pipeline_events.jsonl"
+_EVENTS: dict = {"path": None, "run": None, "mode": None}
+
+
+def emit(step: str, status: str, **extra) -> None:
+    """Append one event line for the office view; never breaks the run."""
+    path = _EVENTS.get("path")
+    if not path:
+        return
+    event = {
+        "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "run": _EVENTS.get("run"),
+        "mode": _EVENTS.get("mode"),
+        "step": step,
+        "status": status,
+        **extra,
+    }
+    try:
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(event) + "\n")
+    except OSError:
+        pass
+
+
 def newest(directory: Path, pattern: str, since: float) -> Path:
     """Newest file matching *pattern* written at or after *since* (epoch seconds)."""
     files = [p for p in Path(directory).glob(pattern) if p.stat().st_mtime >= since - 1]
@@ -50,15 +77,22 @@ def newest(directory: Path, pattern: str, since: float) -> Path:
 
 def run_step(name: str, args: list[str], *, env: dict, runner=subprocess.run) -> None:
     print(f"\n=== {name} ===", flush=True)
-    proc = runner(
-        [sys.executable, *args],
-        cwd=str(REPO_ROOT),
-        env=env,
-        timeout=STEP_TIMEOUT,
-        check=False,
-    )
+    emit(name, "start")
+    try:
+        proc = runner(
+            [sys.executable, *args],
+            cwd=str(REPO_ROOT),
+            env=env,
+            timeout=STEP_TIMEOUT,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        emit(name, "fail", error=type(exc).__name__)
+        raise
     if proc.returncode != 0:
+        emit(name, "fail", code=proc.returncode)
         raise StepFailed(f"{name} exited with code {proc.returncode}")
+    emit(name, "ok")
 
 
 MARKET_REPORTS = (
@@ -247,6 +281,12 @@ def main(argv: list[str] | None = None, *, runner=subprocess.run) -> int:
     reports.mkdir(parents=True, exist_ok=True)
     state.mkdir(parents=True, exist_ok=True)
     started = datetime.now(timezone.utc).timestamp()
+    _EVENTS.update(
+        path=state / EVENTS_NAME,
+        run=datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S"),
+        mode=args.mode,
+    )
+    emit("run", "start")
     if not args.skip_market_report:
         run_market_reports(env=env, reports=reports, started=started, runner=runner)
     try:
@@ -271,7 +311,9 @@ def main(argv: list[str] | None = None, *, runner=subprocess.run) -> int:
             )
     except (StepFailed, OSError, KeyError, ValueError, RuntimeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
+        emit("run", "fail")
         return 1
+    emit("run", "ok")
     print("\nDone. Reports are in", reports)
     return 0
 

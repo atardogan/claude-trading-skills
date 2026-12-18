@@ -130,6 +130,16 @@ python3 skills/order-executor/scripts/backup_trading_data.py --verify ../trading
 
 Each backup is a new timestamped folder with a SHA-256 manifest and the FMP plan in use. `.env` files are never copied; keep keys in a password manager. Market data is not backed up because any FMP plan can fetch it again.
 
+### Step 6: Watch the office (optional)
+
+`office_server.py` serves a 3D office on `http://127.0.0.1:8765/` in which each skill is a worker. It reads the daily runner's step events (`state/pipeline_events.jsonl`) and the newest reports: when a step starts, its worker walks to the desks and data terminals it reads from, then back to its own desk and shows its result. The server binds to localhost only, reads no keys and changes nothing.
+
+```bash
+python3 skills/order-executor/scripts/office_server.py --backup-dest ../trading-backups
+```
+
+Keep the browser tab in front while a run is going: browsers pause animation in hidden tabs. The "Son çalıştırmayı oynat" button replays the last run.
+
 ---
 
 ## 6. Resources
@@ -144,4 +154,5 @@ Each backup is a new timestamped folder with a SHA-256 manifest and the FMP plan
 - `skills/order-executor/scripts/backup_trading_data.py`
 - `skills/order-executor/scripts/execute_orders.py`
 - `skills/order-executor/scripts/memory_recorder.py`
+- `skills/order-executor/scripts/office_server.py`
 - `skills/order-executor/scripts/run_daily_pipeline.py`

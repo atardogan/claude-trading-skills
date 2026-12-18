@@ -200,3 +200,36 @@ def test_skip_market_report_flag(tmp_path):
     calls = []
     assert rdp.main(_args(tmp_path), runner=_fake_runner(tmp_path, calls)) == 0
     assert not set(MARKET_SCRIPTS) & {c[0] for c in calls}
+
+
+def _events(tmp_path):
+    import json
+
+    path = tmp_path / "state" / rdp.EVENTS_NAME
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_events_log_each_step(tmp_path):
+    assert rdp.main(_args(tmp_path, market=True), runner=_fake_runner(tmp_path, [])) == 0
+    events = _events(tmp_path)
+    assert events[0]["step"] == "run" and events[0]["status"] == "start"
+    assert events[-1] == {**events[-1], "step": "run", "status": "ok"}
+    steps = [e["step"] for e in events if e["status"] == "start"]
+    assert steps[1] == "market report: uptrend"
+    assert "6/6 orders (dry-run)" in steps
+    assert len({e["run"] for e in events}) == 1
+    assert all(e["mode"] == "dry-run" for e in events)
+
+
+def test_events_mark_failures(tmp_path):
+    runner = _fake_runner(tmp_path, [], fail_on="screen_vcp.py")
+    assert rdp.main(_args(tmp_path), runner=runner) == 1
+    events = _events(tmp_path)
+    fail = [e for e in events if e["status"] == "fail"]
+    assert fail[0]["step"] == "2/6 VCP screen" and fail[0]["code"] == 1
+    assert events[-1]["step"] == "run" and events[-1]["status"] == "fail"
+
+
+def test_emit_without_path_is_silent(monkeypatch):
+    monkeypatch.setitem(rdp._EVENTS, "path", None)
+    rdp.emit("x", "start")

@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading ofisi</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #eef0f3; font-family: "Segoe UI", system-ui, sans-serif; color: #1d2433; }
+  #scene { position: absolute; inset: 0; isolation: isolate; z-index: 0; }
+  .hud { position: absolute; z-index: 10; background: rgba(255,255,255,0.94); border: 1px solid #d5d9e0; border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+  #top { top: 12px; left: 12px; right: 344px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  #top b { font-weight: 600; }
+  #side { top: 12px; right: 12px; width: 306px; bottom: 12px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  #side h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: #4a5468; }
+  #worker { min-height: 120px; }
+  #worker .name { font-size: 16px; font-weight: 600; }
+  #worker .skill { color: #6b7385; font-size: 12px; margin-bottom: 8px; }
+  #log { flex: 1; overflow-y: auto; font-size: 12px; line-height: 1.5; }
+  #log div { padding: 3px 0; border-bottom: 1px solid #eef0f3; }
+  button { font: inherit; font-size: 12px; padding: 5px 10px; border-radius: 7px; border: 1px solid #b9c0cc; background: #fff; cursor: pointer; }
+  button:hover { background: #f2f4f7; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 12px; }
+  .live { background: #dff3e6; color: #17603a; } .off { background: #fde3e3; color: #8a1f1f; } .run { background: #fff1d6; color: #7a4b00; }
+  .lbl { font-size: 11px; background: rgba(255,255,255,0.92); border: 1px solid #ccd2db; border-radius: 6px; padding: 1px 6px; white-space: nowrap; pointer-events: none; display: flex; align-items: center; gap: 4px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .lv-ok { background: #2f9e5b; } .lv-warn { background: #e0a21b; } .lv-bad { background: #d64545; } .lv-idle { background: #9aa3b2; }
+  .bubble { font-size: 12px; background: #1d2433; color: #fff; border-radius: 8px; padding: 4px 8px; max-width: 210px; white-space: normal; text-align: center; pointer-events: none; transition: opacity .3s; }
+  .bubble.fail { background: #b42323; }
+  .bubble.good { background: #17603a; }
+  .room { font-size: 12px; font-weight: 600; color: #4a5468; background: rgba(255,255,255,0.85); padding: 2px 8px; border-radius: 6px; pointer-events: none; }
+  .legend span { margin-right: 10px; }
+  @media (max-width: 1100px) { #side { width: 230px; } #top { right: 266px; } .legend { display: none; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="scene"></div>
+<div id="top" class="hud">
+  <span id="conn" class="pill off">Bağlanıyor…</span>
+  <span>Son çalıştırma: <b id="run">-</b></span>
+  <span>Şu an: <b id="step">bekliyor</b></span>
+  <span class="legend"><span><i class="dot lv-ok"></i> iyi</span><span><i class="dot lv-warn"></i> dikkat</span><span><i class="dot lv-bad"></i> risk</span><span><i class="dot lv-idle"></i> boşta</span></span>
+  <button id="replay">Son çalıştırmayı oynat</button>
+</div>
+<div id="side" class="hud">
+  <div id="worker"><h3>Çalışan</h3><div class="name">Bir çalışana tıkla</div><div class="skill">Görevi ve canlı durumu burada görünür.</div><div id="wtext"></div></div>
+  <div style="flex:1;display:flex;flex-direction:column;min-height:0"><h3>Olay akışı</h3><div id="log"></div></div>
+</div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+
+const ROOMS = [
+  { id: "data", name: "Veri odası", x0: -22, x1: -12, north: true, color: 0xdbe4f3 },
+  { id: "research", name: "Araştırma departmanı", x0: -12, x1: 6, north: true, color: 0xd9efe8 },
+  { id: "scan", name: "Tarama ekibi", x0: 6, x1: 14, north: true, color: 0xe6e3f7 },
+  { id: "plan", name: "Planlama ve risk", x0: 14, x1: 22, north: true, color: 0xf8e4dc },
+  { id: "mgmt", name: "Yönetim", x0: -22, x1: -12, north: false, color: 0xe1ecf8 },
+  { id: "trade", name: "Sinyal ve işlem masası", x0: -12, x1: 2, north: false, color: 0xf8eed8 },
+  { id: "archive", name: "Arşiv", x0: 2, x1: 12, north: false, color: 0xe8e8e8 },
+  { id: "kitchen", name: "Mutfak", x0: 12, x1: 22, north: false, color: 0xf3efe6 },
+];
+const DEPT = { mgmt: 0x3b6fb6, research: 0x1d9e75, scan: 0x6c5fc7, plan: 0xd0643b, trade: 0xc8891d, archive: 0x6e7787 };
+const WORKERS = [
+  { id: "boss", name: "Sen (patron)", skill: "Son karar verici", room: "mgmt", x: -19.5, z: 9, dept: "mgmt", text: "Günlük komutu sen çalıştırırsın; live kararı sadece sende." },
+  { id: "claude", name: "Claude (danışman)", skill: "Rapor yorumcusu, geliştirici", room: "mgmt", x: -15, z: 9, dept: "mgmt", text: "Raporları okur, haberleri tarar, Türkçe özet çıkarır. Yatırım tavsiyesi vermez." },
+  { id: "trend", name: "Trend analisti", skill: "uptrend-analyzer", room: "research", x: -9.5, z: -9, dept: "research" },
+  { id: "ftd", name: "Dönüş gözcüsü", skill: "ftd-detector", room: "research", x: -5.5, z: -9, dept: "research" },
+  { id: "macro", name: "Ekonomist", skill: "macro-regime-detector", room: "research", x: -1.5, z: -9, dept: "research" },
+  { id: "top", name: "Risk gözcüsü", skill: "market-top-detector", room: "research", x: 2.5, z: -9, dept: "research" },
+  { id: "coach", name: "Pozisyon koçu", skill: "exposure-coach", room: "research", x: -7.5, z: -5, dept: "research" },
+  { id: "breadth", name: "Genişlik analisti", skill: "market-breadth-analyzer", room: "research", x: 0.5, z: -5, dept: "research", off: "İzinli: veri sitesine şirket ağından erişilemiyor" },
+  { id: "calendar", name: "Takvim sorumlusu", skill: "economic-calendar-fetcher", room: "research", x: 4.6, z: -5, dept: "research", off: "İzinli: ücretli FMP planı gerekli" },
+  { id: "list", name: "Liste hazırlayıcı", skill: "vcp-screener / build_watchlist", room: "scan", x: 8, z: -8, dept: "scan" },
+  { id: "vcp", name: "VCP avcısı", skill: "vcp-screener", room: "scan", x: 12, z: -8, dept: "scan" },
+  { id: "planner", name: "İşlem planlayıcı", skill: "breakout-trade-planner", room: "plan", x: 16, z: -8, dept: "plan" },
+  { id: "breaker", name: "Risk müdürü", skill: "drawdown-circuit-breaker", room: "plan", x: 20, z: -8, dept: "plan" },
+  { id: "signal", name: "Sinyal yazarı", skill: "trade-signal-builder", room: "trade", x: -9, z: 8, dept: "trade" },
+  { id: "executor", name: "İşlemci", skill: "order-executor", room: "trade", x: -4.5, z: 8, dept: "trade" },
+  { id: "guard", name: "Güvenlik görevlisi", skill: "order-executor kilitleri", room: "trade", x: -0.5, z: 8, dept: "trade" },
+  { id: "memory", name: "Hafıza memuru", skill: "trader-memory-core", room: "archive", x: 5, z: 8, dept: "archive" },
+  { id: "backup", name: "Yedekçi", skill: "backup_trading_data", room: "archive", x: 9, z: 8, dept: "archive" },
+];
+const OBJECTS = [
+  { id: "alpaca", name: "Alpaca veri", x: -21, z: -10, color: 0xf2c94c },
+  { id: "fmp", name: "FMP", x: -19, z: -10, color: 0x56a0d3, high: true },
+  { id: "yfinance", name: "yfinance", x: -17, z: -10, color: 0x8e6bd6 },
+  { id: "githubcsv", name: "GitHub CSV", x: -15, z: -10, color: 0x444c5c, high: true },
+  { id: "broker", name: "Alpaca emir kapısı", x: -13, z: -10, color: 0xe0782f },
+  { id: "cabinet", name: "Arşiv dolabı", x: 3.2, z: 12.5, color: 0x8b8f99 },
+  { id: "vault", name: "Yedek kasası", x: 11, z: 12.5, color: 0x5b6170 },
+  { id: "coffee", name: "Kahve makinesi", x: 17, z: 11, color: 0x9a6b4a },
+];
+const STEPS = [
+  ["market report: uptrend", "trend", ["githubcsv"]],
+  ["market report: ftd", "ftd", ["fmp"]],
+  ["market report: regime", "macro", ["yfinance", "fmp"]],
+  ["market report: top-risk", "top", ["alpaca", "fmp"]],
+  ["market report: exposure posture", "coach", ["trend", "ftd", "macro", "top"], "boss"],
+  ["1/6 watchlist", "list", ["alpaca"]],
+  ["2/6 VCP screen", "vcp", ["list", "alpaca"]],
+  ["3/6 breakout plan", "planner", ["vcp"]],
+  ["4/6 circuit breaker", "breaker", ["memory"]],
+  ["5/6 trade signals", "signal", ["planner", "breaker"]],
+  ["6/6 orders", "executor", ["signal", "breaker", "guard", "broker"], "memory"],
+  ["backup", "backup", ["cabinet", "vault"]],
+];
+const STEP_TR = {
+  run: "Çalıştırma",
+  "market report: uptrend": "Trend raporu",
+  "market report: ftd": "FTD raporu",
+  "market report: regime": "Ekonomik rejim raporu",
+  "market report: top-risk": "Tepe riski raporu",
+  "market report: exposure posture": "Pozisyon özeti",
+  "1/6 watchlist": "İzleme listesi",
+  "2/6 VCP screen": "VCP taraması",
+  "3/6 breakout plan": "İşlem planı",
+  "4/6 circuit breaker": "Devre kesici",
+  "5/6 trade signals": "Sinyaller",
+  backup: "Yedek",
+};
+function stepTr(name) {
+  if (STEP_TR[name]) return STEP_TR[name];
+  if (name.startsWith("6/6 orders")) return "Emirler" + name.slice(10);
+  return name;
+}
+
+const host = document.getElementById("scene");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+host.appendChild(renderer.domElement);
+const labels = new CSS2DRenderer();
+labels.domElement.style.position = "absolute";
+labels.domElement.style.top = "0";
+labels.domElement.style.pointerEvents = "none";
+host.appendChild(labels.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xeef0f3);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 300);
+camera.position.set(4, 34, 38);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0, 0);
+controls.maxPolarAngle = Math.PI * 0.45;
+controls.minDistance = 12;
+controls.maxDistance = 90;
+controls.enableDamping = true;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb8bcc6, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(-18, 40, 22);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 24, bottom: -24 });
+scene.add(sun);
+
+function box(w, h, d, color, x, y, z, opts = {}) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...opts }));
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+function label(html, cls, parent, y) {
+  const el = document.createElement("div");
+  el.className = cls;
+  el.innerHTML = html;
+  const o = new CSS2DObject(el);
+  o.position.set(0, y, 0);
+  parent.add(o);
+  return el;
+}
+
+box(46, 0.2, 32, 0xf7f8fa, 0, -0.1, 0);
+box(46, 0.02, 4, 0xe3e6eb, 0, 0.01, 0);
+for (const r of ROOMS) {
+  const w = r.x1 - r.x0, cx = (r.x0 + r.x1) / 2, cz = r.north ? -8.5 : 8.5;
+  box(w - 0.3, 0.04, 12.6, r.color, cx, 0.03, cz);
+  const backZ = r.north ? -14.9 : 14.9;
+  box(w, 1.4, 0.2, 0xcfd4dc, cx, 0.7, backZ);
+  box(0.2, 1.4, 12.8, 0xcfd4dc, r.x0, 0.7, cz);
+  const anchor = new THREE.Object3D();
+  anchor.position.set(cx, 1.8, backZ + (r.north ? 0.8 : -0.8));
+  scene.add(anchor);
+  label(r.name, "room", anchor, 0);
+}
+box(0.2, 1.4, 12.8, 0xcfd4dc, 23, 0.7, -8.5);
+box(0.2, 1.4, 12.8, 0xcfd4dc, 23, 0.7, 8.5);
+
+const objects = {};
+for (const o of OBJECTS) {
+  const g = new THREE.Group();
+  g.position.set(o.x, 0, o.z);
+  scene.add(g);
+  const tall = o.id === "cabinet" || o.id === "vault" ? 2.2 : 1.5;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(1.4, tall, 0.9), new THREE.MeshStandardMaterial({ color: o.color, roughness: 0.6 }));
+  m.position.y = tall / 2;
+  m.castShadow = true;
+  g.add(m);
+  const screen = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.5, 0.05), new THREE.MeshStandardMaterial({ color: 0x1d2433, emissive: 0x000000 }));
+  screen.position.set(0, tall - 0.45, o.z < 0 ? 0.46 : -0.46);
+  g.add(screen);
+  label(o.name, "lbl", g, tall + (o.high ? 1.1 : 0.5));
+  objects[o.id] = { ...o, group: g, screen, approach: new THREE.Vector3(o.x, 0, o.z + (o.z < 0 ? 1.4 : -1.4)) };
+}
+
+const workers = {};
+function makePerson(color) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.33, 0.6, 4, 12), mat);
+  body.position.y = 1.05;
+  body.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 14), new THREE.MeshStandardMaterial({ color: 0xf1c7a1, roughness: 0.7 }));
+  head.position.y = 1.78;
+  head.castShadow = true;
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x343b4a });
+  const legGeo = new THREE.BoxGeometry(0.16, 0.6, 0.16).translate(0, -0.25, 0);
+  const legL = new THREE.Mesh(legGeo, legMat);
+  const legR = new THREE.Mesh(legGeo, legMat);
+  legL.position.set(-0.13, 0.59, 0);
+  legR.position.set(0.13, 0.59, 0);
+  g.add(body, head, legL, legR);
+  return { g, mat, legL, legR, body };
+}
+for (const w of WORKERS) {
+  const north = w.z < 0;
+  const desk = box(2.0, 0.75, 1.0, 0xc9b28f, w.x, 0.375, w.z + (north ? -0.9 : 0.9));
+  const screen = box(0.9, 0.55, 0.06, 0x1d2433, w.x, 1.05, w.z + (north ? -1.15 : 1.15), { emissive: 0x000000 });
+  const person = makePerson(w.off ? 0xb7bcc6 : DEPT[w.dept]);
+  person.g.position.set(w.x, 0, w.z);
+  person.g.rotation.y = north ? Math.PI : 0;
+  if (w.off) person.mat.transparent = true, person.mat.opacity = 0.55;
+  scene.add(person.g);
+  const tag = label(`<i class="dot lv-idle"></i>${w.name}`, "lbl", person.g, 2.45);
+  const bubble = label("", "bubble", person.g, 3.15);
+  bubble.style.opacity = "0";
+  const home = new THREE.Vector3(w.x, 0, w.z);
+  workers[w.id] = {
+    ...w, person, screen, tag, bubble, home, facing: person.g.rotation.y,
+    approach: new THREE.Vector3(w.x, 0, w.z + (north ? 1.3 : -1.3)),
+    queue: [], busy: false, path: [], wait: 0, metric: null, bubbleTimer: 0,
+  };
+  person.g.userData.workerId = w.id;
+  person.g.traverse(c => (c.userData.workerId = w.id));
+}
+
+function say(w, text, kind = "", ms = 3500) {
+  w.bubble.textContent = text;
+  w.bubble.className = "bubble " + kind;
+  w.bubble.style.opacity = text ? "1" : "0";
+  w.bubbleTimer = ms / 1000;
+}
+function lane(p) { return p.z < 0 ? -0.9 : 0.9; }
+function routeTo(from, to) {
+  // Always via the corridor: desks are laid out so straight lines to it stay clear.
+  return [
+    new THREE.Vector3(from.x, 0, lane(from)),
+    new THREE.Vector3(to.x, 0, lane(to)),
+    to.clone(),
+  ];
+}
+function targetOf(id) {
+  if (workers[id]) return { pos: workers[id].approach, who: workers[id] };
+  return { pos: objects[id].approach, obj: objects[id] };
+}
+function enqueue(w, actions) { w.queue.push(...actions); }
+
+function stepScript(stepName) {
+  return STEPS.find(([prefix]) => stepName === prefix || stepName.startsWith(prefix));
+}
+function onStepStart(stepName) {
+  const s = stepScript(stepName);
+  document.getElementById("step").textContent = stepTr(stepName);
+  if (!s) return;
+  const [, who, visits] = s;
+  const w = workers[who];
+  const acts = [];
+  for (const v of visits) {
+    const t = targetOf(v);
+    const label = t.who ? t.who.name : t.obj.name;
+    acts.push({ go: t.pos.clone(), say: `${label}: bilgi alıyor` });
+    acts.push({ meet: v, ms: 1600 });
+  }
+  acts.push({ go: w.home.clone(), home: true });
+  acts.push({ work: 1800 });
+  enqueue(w, acts);
+}
+function onStepEnd(stepName, status) {
+  const s = stepScript(stepName);
+  if (!s) return;
+  const [, who, , after] = s;
+  const w = workers[who];
+  if (status === "fail") {
+    enqueue(w, [{ report: "Hata: adım başarısız", kind: "fail" }]);
+    return;
+  }
+  enqueue(w, [{ report: null, kind: "good" }]);
+  if (after) {
+    const t = targetOf(after);
+    if (after === "memory") {
+      const sent = /([1-9]\d*) gönderildi/.test((workers.executor.metric || {}).text || "");
+      if (!sent) return;
+    }
+    enqueue(w, [{ go: t.pos.clone(), say: after === "boss" ? "Piyasa özeti masanda" : "Emir kaydı getiriyor" }, { meet: after, ms: 1800 }, { go: w.home.clone(), home: true }]);
+  }
+}
+
+const SPEED = 4.2;
+function update(dt, t) {
+  for (const w of Object.values(workers)) {
+    const g = w.person.g;
+    if (w.bubbleTimer > 0) {
+      w.bubbleTimer -= dt;
+      if (w.bubbleTimer <= 0) w.bubble.style.opacity = "0";
+    }
+    if (!w.current && w.queue.length) {
+      w.current = w.queue.shift();
+      const a = w.current;
+      if (a.go) w.path = routeTo(g.position, a.go), a.say && say(w, a.say, "", 60000);
+      if (a.meet) {
+        const other = workers[a.meet];
+        if (other) {
+          say(other, `${w.name} için hazırlıyor`, "", a.ms / 1000 * 1000 + 400);
+          other.person.g.lookAt(g.position.x, 0, g.position.z);
+        } else if (objects[a.meet]) {
+          objects[a.meet].screen.material.emissive.setHex(0x2f9e5b);
+          setTimeout(() => objects[a.meet].screen.material.emissive.setHex(0x000000), a.ms);
+        }
+        w.wait = a.ms / 1000;
+      }
+      if (a.work) w.wait = a.work / 1000, w.screen.material.emissive.setHex(0x2a6fdb), say(w, "Hesaplıyor…", "", a.work + 200);
+      if (a.report !== undefined) {
+        const text = a.report || (w.metric ? w.metric.text : "Tamamlandı");
+        say(w, text, a.kind, 6000);
+        w.screen.material.emissive.setHex(a.kind === "fail" ? 0xb42323 : 0x17603a);
+        setTimeout(() => w.screen.material.emissive.setHex(0x000000), 6000);
+        w.current = null;
+        continue;
+      }
+    }
+    const a = w.current;
+    if (a && a.go) {
+      const target = w.path[0];
+      if (target) {
+        const d = target.clone().sub(g.position);
+        d.y = 0;
+        const dist = d.length();
+        if (dist < 0.05) {
+          w.path.shift();
+        } else {
+          const step = Math.min(dist, SPEED * dt);
+          g.position.add(d.normalize().multiplyScalar(step));
+          g.rotation.y = Math.atan2(d.x, d.z);
+          const swing = Math.sin(t * 12) * 0.6;
+          w.person.legL.rotation.x = swing;
+          w.person.legR.rotation.x = -swing;
+          w.person.body.position.y = 1.05 + Math.abs(Math.sin(t * 12)) * 0.05;
+        }
+      } else {
+        w.person.legL.rotation.x = w.person.legR.rotation.x = 0;
+        if (a.home) g.rotation.y = w.facing, w.bubble.style.opacity = "0";
+        w.current = null;
+      }
+    } else if (a && (a.meet || a.work)) {
+      w.wait -= dt;
+      if (a.meet && workers[a.meet]) g.lookAt(workers[a.meet].person.g.position.x, 0, workers[a.meet].person.g.position.z);
+      if (w.wait <= 0) {
+        if (a.work) w.screen.material.emissive.setHex(0x000000);
+        if (a.meet && workers[a.meet]) workers[a.meet].person.g.rotation.y = workers[a.meet].facing;
+        w.current = null;
+      }
+    } else if (!a) {
+      w.person.body.position.y = 1.05 + Math.sin(t * 2 + w.x) * 0.015;
+    }
+  }
+}
+
+let idleClock = 15;
+function idleLife(dt) {
+  idleClock -= dt;
+  if (idleClock > 0) return;
+  idleClock = 18 + Math.random() * 20;
+  const free = Object.values(workers).filter(w => !w.off && !w.current && !w.queue.length && w.id !== "guard");
+  if (!free.length || running) return;
+  const w = free[Math.floor(Math.random() * free.length)];
+  enqueue(w, [
+    { go: objects.coffee.approach.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, 0, 0)), say: "Kahve molası" },
+    { meet: "coffee", ms: 2500 },
+    { go: w.home.clone(), home: true },
+  ]);
+}
+
+const logEl = document.getElementById("log");
+function log(text) {
+  const d = document.createElement("div");
+  d.textContent = text;
+  logEl.prepend(d);
+  while (logEl.children.length > 60) logEl.lastChild.remove();
+}
+function hhmm(ts) {
+  try { return new Date(ts).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }); } catch { return ""; }
+}
+const STATUS_TR = { start: "başladı", ok: "bitti", fail: "HATA" };
+
+let running = false;
+function handleEvent(e) {
+  const when = hhmm(e.ts);
+  log(`${when} · ${stepTr(e.step)} ${STATUS_TR[e.status] || e.status}`);
+  if (e.step === "run") {
+    running = e.status === "start";
+    document.getElementById("run").textContent = `${e.run || "-"} (${e.mode || ""}) ${STATUS_TR[e.status] || ""}`;
+    if (!running) document.getElementById("step").textContent = e.status === "ok" ? "bitti, bekliyor" : "hata ile durdu";
+    return;
+  }
+  if (e.status === "start") onStepStart(e.step);
+  else onStepEnd(e.step, e.status);
+}
+
+let lastIndex = null, events = [], stateWorkers = {};
+function applyMetrics(ws) {
+  stateWorkers = ws || {};
+  for (const w of Object.values(workers)) {
+    const m = stateWorkers[w.id];
+    if (w.off) { w.tag.innerHTML = `<i class="dot lv-idle"></i>${w.name} · izinli`; continue; }
+    if (!m) continue;
+    w.metric = m;
+    w.tag.innerHTML = `<i class="dot lv-${m.level}"></i>${w.name}`;
+  }
+  if (selected) showWorker(selected);
+}
+async function poll() {
+  const conn = document.getElementById("conn");
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    const st = await r.json();
+    conn.textContent = running ? "Canlı · çalışıyor" : "Canlı bağlı";
+    conn.className = "pill " + (running ? "run" : "live");
+    applyMetrics(st.workers);
+    events = st.events || [];
+    if (lastIndex === null || st.event_count < lastIndex) {
+      lastIndex = st.event_count;
+      const lastRun = events.filter(e => e.step === "run").slice(-1)[0];
+      if (lastRun) document.getElementById("run").textContent = `${lastRun.run} (${lastRun.mode}) ${STATUS_TR[lastRun.status] || ""}`;
+    } else {
+      for (const e of events) if (e.i >= lastIndex) handleEvent(e);
+      lastIndex = st.event_count;
+    }
+  } catch (err) {
+    conn.textContent = "Bağlantı yok · office_server.py çalışıyor mu?";
+    conn.className = "pill off";
+  }
+}
+setInterval(poll, 2000);
+poll();
+
+document.getElementById("replay").onclick = () => {
+  const runs = events.filter(e => e.step === "run" && e.status === "start");
+  if (!runs.length) { log("Oynatılacak çalıştırma yok: önce günlük komutu çalıştır."); return; }
+  const id = runs[runs.length - 1].run;
+  const seq = events.filter(e => e.run === id);
+  log(`Tekrar: ${id}`);
+  seq.forEach((e, k) => setTimeout(() => handleEvent(e), k * 2600));
+};
+
+let selected = null;
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+renderer.domElement.addEventListener("click", ev => {
+  const rect = renderer.domElement.getBoundingClientRect();
+  mouse.set(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(scene.children, true).find(h => h.object.userData.workerId);
+  if (hit) showWorker(hit.object.userData.workerId);
+});
+function showWorker(id) {
+  selected = id;
+  const w = workers[id];
+  const box = document.getElementById("worker");
+  box.querySelector(".name").textContent = w.name;
+  box.querySelector(".skill").textContent = w.skill;
+  const m = stateWorkers[id];
+  let text = w.off || w.text || "";
+  if (m && !w.off) text = `${m.text}${m.at ? " · " + hhmm(m.at) : ""}`;
+  document.getElementById("wtext").textContent = text;
+}
+
+function resize() {
+  const wdt = host.clientWidth, h = host.clientHeight;
+  renderer.setSize(wdt, h);
+  labels.setSize(wdt, h);
+  camera.aspect = wdt / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+resize();
+window.office = { workers, objects, handleEvent, step: (dt, t) => update(dt, t) };
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  update(dt, t);
+  idleLife(dt);
+  controls.update();
+  renderer.render(scene, camera);
+  labels.render(scene, camera);
+});
+</script>
+</body>
+</html>

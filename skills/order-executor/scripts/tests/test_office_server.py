@@ -209,3 +209,19 @@ def test_new_desks_idle_without_reports(tmp_path):
     assert w["exitmgr"]["text"] == "açık pozisyon yok"
     assert w["gate"]["text"].startswith("kapalı")
     assert w["tracker"]["level"] == "idle"
+
+
+def test_exit_desk_ignores_old_plan_when_nothing_is_open(repo):
+    r = repo / "reports"
+    _write(r / "exit_manager_1.json", {"total_positions": 1, "sells": 1})
+    _write(r / "position_tracker_paper_1.json", {"summary": {"active": 0}})
+    w = office.build_state(repo)["workers"]
+    assert w["exitmgr"]["text"] == "açık pozisyon yok"
+
+
+def test_reduce_only_is_a_warning(repo):
+    _write(
+        repo / "reports" / "exposure_posture_9.json",
+        {"recommendation": "REDUCE_ONLY", "exposure_ceiling_pct": 24},
+    )
+    assert office.build_state(repo)["workers"]["coach"]["level"] == "warn"

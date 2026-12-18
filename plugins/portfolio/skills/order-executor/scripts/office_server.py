@@ -132,7 +132,7 @@ def _coach(reports: Path) -> dict:
     if not d or "recommendation" not in d:
         return _metric(None, at)
     rec = d["recommendation"]
-    level = "bad" if rec == "CASH_PRIORITY" else "ok"
+    level = {"CASH_PRIORITY": "bad", "REDUCE_ONLY": "warn"}.get(rec, "ok")
     return _metric(f"{rec} · tavan %{d.get('exposure_ceiling_pct')}", at, level)
 
 
@@ -169,6 +169,9 @@ def _tracker(reports: Path) -> dict:
 
 
 def _exits(reports: Path) -> dict:
+    tracker, _ = _load(reports, "position_tracker_*.json")
+    if tracker is not None and not ((tracker.get("summary") or {}).get("active")):
+        return _metric("açık pozisyon yok", None, "idle")
     d, at = _load(reports, "exit_manager_*.json")
     if not d or "total_positions" not in d:
         return _metric("açık pozisyon yok", None, "idle")

@@ -154,7 +154,7 @@ def run_breadth(*, env: dict, reports: Path, started: float, runner=subprocess.r
 
 
 def run_market_reports(
-    *, env: dict, reports: Path, started: float, runner=subprocess.run
+    *, env: dict, reports: Path, started: float, runner=subprocess.run, gate: bool = False
 ) -> dict | None:
     """Run the market reports, then exposure-coach on whatever they produced.
 
@@ -200,12 +200,16 @@ def run_market_reports(
     except (StepFailed, OSError, ValueError, subprocess.TimeoutExpired) as exc:
         print(f"WARN: exposure posture skipped: {exc}", flush=True)
         return None
+    if gate:
+        note = "the discipline gate blocks new entries under REDUCE_ONLY or CASH_PRIORITY"
+    else:
+        note = "informational, orders are not changed"
     print(
-        "Market posture: {rec} | exposure ceiling {ceil}% | confidence {conf} "
-        "(informational, orders are not changed)".format(
+        "Market posture: {rec} | exposure ceiling {ceil}% | confidence {conf} ({note})".format(
             rec=posture.get("recommendation"),
             ceil=posture.get("exposure_ceiling_pct"),
             conf=posture.get("confidence"),
+            note=note,
         ),
         flush=True,
     )
@@ -469,9 +473,11 @@ def main(argv: list[str] | None = None, *, runner=subprocess.run) -> int:
     )
     parser.add_argument(
         "--discipline-gate",
-        action="store_true",
-        help="run pre-trade-discipline-gate before signals; with a CASH_PRIORITY or "
-        "REDUCE_ONLY market posture it blocks every new entry",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="pre-trade-discipline-gate before signals (default on); with a CASH_PRIORITY "
+        "or REDUCE_ONLY market posture it blocks every new entry. --no-discipline-gate "
+        "turns it off",
     )
     args = parser.parse_args(argv)
 
@@ -498,7 +504,9 @@ def main(argv: list[str] | None = None, *, runner=subprocess.run) -> int:
     )
     emit("run", "start")
     if not args.skip_market_report:
-        run_market_reports(env=env, reports=reports, started=started, runner=runner)
+        run_market_reports(
+            env=env, reports=reports, started=started, runner=runner, gate=args.discipline_gate
+        )
     if not args.skip_desk:
         run_position_desk(env=env, reports=reports, state=state, started=started, runner=runner)
     try:

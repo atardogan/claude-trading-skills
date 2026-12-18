@@ -207,7 +207,7 @@ def test_new_desks_read_their_reports(repo):
 def test_new_desks_idle_without_reports(tmp_path):
     w = office.build_state(tmp_path)["workers"]
     assert w["exitmgr"]["text"] == "açık pozisyon yok"
-    assert w["gate"]["text"].startswith("kapalı")
+    assert w["gate"]["level"] == "idle"
     assert w["tracker"]["level"] == "idle"
 
 

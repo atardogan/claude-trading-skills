@@ -195,7 +195,7 @@ def _performance(reports: Path) -> dict:
 def _gate(reports: Path) -> dict:
     d, at = _load(reports, "pre_trade_discipline_decision_*.json")
     if not d or "overall_decision" not in d:
-        return _metric("kapalı (--discipline-gate ile açılır)", None, "idle")
+        return _metric(None, None)
     decision = d["overall_decision"]
     return _metric(f"karar {decision}", at, "ok" if decision == "GO" else "warn")
 

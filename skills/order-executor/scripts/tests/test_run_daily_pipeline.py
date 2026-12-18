@@ -14,6 +14,7 @@ OUTPUTS = {
     "screen_vcp.py": ("reports", "vcp_screener_1.json", "{}"),
     "plan_breakout_trades.py": ("reports", "breakout_trade_plan_1.json", "{}"),
     "check_circuit_breaker.py": ("reports", "circuit_breaker_decision_1.json", "{}"),
+    "check_pre_trade_discipline.py": ("reports", "pre_trade_discipline_decision_1.json", "{}"),
     "build_trade_signals.py": ("reports", "trade_signals_1.json", "{}"),
     "build_breadth_alpaca.py": (
         "reports",
@@ -93,6 +94,7 @@ def test_runs_all_steps_in_order_dry_run(tmp_path, monkeypatch):
         "screen_vcp.py",
         "plan_breakout_trades.py",
         "check_circuit_breaker.py",
+        "check_pre_trade_discipline.py",
         "build_trade_signals.py",
         "execute_orders.py",
     ]
@@ -179,7 +181,7 @@ def test_market_reports_run_first_and_feed_exposure(tmp_path, capsys):
     assert top_args[:2] == ["--breadth-200dma", "47.2"]
     out = capsys.readouterr().out
     assert "Market posture: CASH_PRIORITY | exposure ceiling 30%" in out
-    assert "orders are not changed" in out
+    assert "discipline gate blocks new entries" in out
 
 
 def test_failed_market_report_does_not_stop_the_chain(tmp_path, capsys):
@@ -293,9 +295,9 @@ def test_failed_tracker_does_not_stop_the_chain(tmp_path, capsys):
     assert "positions: track skipped" in capsys.readouterr().out
 
 
-def test_gate_is_off_by_default(tmp_path):
+def test_gate_can_be_turned_off(tmp_path):
     calls = []
-    rdp.main(_args(tmp_path), runner=_fake_runner(tmp_path, calls))
+    rdp.main(_args(tmp_path, "--no-discipline-gate"), runner=_fake_runner(tmp_path, calls))
     signal = next(c for c in calls if c[0] == "build_trade_signals.py")
     assert "check_pre_trade_discipline.py" not in [c[0] for c in calls]
     assert "--discipline-gate" not in signal[1]
@@ -318,7 +320,7 @@ def test_gate_feeds_signals_when_enabled(tmp_path):
             (tmp_path / "reports" / "pre_trade_discipline_decision_1.json").write_text("{}")
         return result
 
-    assert rdp.main(_args(tmp_path, "--discipline-gate"), runner=run) == 0
+    assert rdp.main(_args(tmp_path), runner=run) == 0
     names = [c[0] for c in calls]
     assert names.index("check_pre_trade_discipline.py") < names.index("build_trade_signals.py")
     signal = next(c for c in calls if c[0] == "build_trade_signals.py")
@@ -327,3 +329,10 @@ def test_gate_feeds_signals_when_enabled(tmp_path):
     (cand,) = __import__("json").loads(answers.read_text())["candidates"]
     assert cand["symbol"] == "GEN" and cand["planned_risk_dollars"] == 120
     assert cand["stop_predefined"] is True
+
+
+def test_posture_note_without_gate(tmp_path, capsys):
+    rdp.main(
+        _args(tmp_path, "--no-discipline-gate", market=True), runner=_fake_runner(tmp_path, [])
+    )
+    assert "orders are not changed" in capsys.readouterr().out

@@ -76,11 +76,11 @@ python3 skills/order-executor/scripts/run_daily_pipeline.py --mode paper --backu
 
 Account size defaults to the Alpaca account equity (`--account-size` overrides).
 
-Before the chain, it runs the market reports and exposure-coach on whatever they produced, and prints the posture line. Breadth comes first: `market-breadth-analyzer/scripts/build_breadth_alpaca.py` rebuilds the breadth CSVs from Alpaca bars, the breadth analyzer reads them, and market-top-detector gets the latest share above the 200-day average through `--breadth-200dma`. Then uptrend-analyzer, ftd-detector, macro-regime-detector and market-top-detector. The reports are context for the user: a failing report is skipped with a warning, and orders are not changed by the posture. `--skip-market-report` leaves them out.
+Before the chain, it runs the market reports and exposure-coach on whatever they produced, and prints the posture line. Breadth comes first: `market-breadth-analyzer/scripts/build_breadth_alpaca.py` rebuilds the breadth CSVs from Alpaca bars, the breadth analyzer reads them, and market-top-detector gets the latest share above the 200-day average through `--breadth-200dma`. Then uptrend-analyzer, ftd-detector, macro-regime-detector and market-top-detector. A failing report is skipped with a warning. `--skip-market-report` leaves them out.
 
 Then the position desk, also before the chain: `track_positions.py` follows the orders already sent, and exit-manager (profile `aggressive`, advisory) plans exits for open positions. After the orders, weekly-performance-digest summarizes closed theses. A failure in these is skipped with a warning; `--skip-desk` leaves them out.
 
-`--discipline-gate` adds pre-trade-discipline-gate between the circuit breaker and the signals, with checklist answers taken from the written plan. Off by default: with a `CASH_PRIORITY` or `REDUCE_ONLY` market posture the gate blocks every new entry, which is a choice for the user to make.
+pre-trade-discipline-gate runs between the circuit breaker and the signals, with checklist answers taken from the written plan, and only GO candidates become signals. It reads the exposure posture: with `CASH_PRIORITY` or `REDUCE_ONLY` it blocks every new entry, so the posture decides whether new orders go out at all. With no market reports the regime is unknown and the gate asks for review, which also blocks. On by default; `--no-discipline-gate` turns it off, and then the posture is only informational.
 
 ### Step 1: Preview (dry-run, default)
 

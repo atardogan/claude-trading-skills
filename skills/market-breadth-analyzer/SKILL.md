@@ -118,6 +118,17 @@ Present the generated Markdown report to the user, highlighting:
 
 Both are publicly hosted on GitHub Pages - no authentication required.
 
+**Local build from Alpaca (when GitHub Pages is unreachable):** `scripts/build_breadth_alpaca.py` writes both files with the same columns from Alpaca's free daily bars (needs `ALPACA_API_KEY` / `ALPACA_SECRET_KEY`). `--detail-url` and `--summary-url` also accept local file paths:
+
+```bash
+python3 skills/market-breadth-analyzer/scripts/build_breadth_alpaca.py --output-dir reports/breadth
+python3 skills/market-breadth-analyzer/scripts/market_breadth_analyzer.py \
+  --detail-url reports/breadth/market_breadth_data.csv \
+  --summary-url reports/breadth/market_breadth_summary.csv
+```
+
+It is an approximation, not a copy of the public dataset: today's S&P 500 members are used for every past day (survivorship bias), `S&P500_Price` is the SPY close, history covers about 4 years, and peaks and troughs are local extremes (20 sessions each side for the 200-day average, 10 for the 8-day). The script's docstring lists every definition.
+
 ## Output Files
 
 - JSON: `market_breadth_YYYY-MM-DD_HHMMSS.json`

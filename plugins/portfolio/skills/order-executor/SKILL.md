@@ -37,7 +37,11 @@ python3 skills/order-executor/scripts/run_daily_pipeline.py --mode paper --backu
 
 Account size defaults to the Alpaca account equity (`--account-size` overrides).
 
-Before the chain, it runs the market reports (uptrend-analyzer, ftd-detector, macro-regime-detector, market-top-detector) and exposure-coach on whatever they produced, and prints the posture line. The reports are context for the user: a failing report is skipped with a warning, and orders are not changed by the posture. `--skip-market-report` leaves them out.
+Before the chain, it runs the market reports and exposure-coach on whatever they produced, and prints the posture line. Breadth comes first: `market-breadth-analyzer/scripts/build_breadth_alpaca.py` rebuilds the breadth CSVs from Alpaca bars, the breadth analyzer reads them, and market-top-detector gets the latest share above the 200-day average through `--breadth-200dma`. Then uptrend-analyzer, ftd-detector, macro-regime-detector and market-top-detector. The reports are context for the user: a failing report is skipped with a warning, and orders are not changed by the posture. `--skip-market-report` leaves them out.
+
+Then the position desk, also before the chain: `track_positions.py` follows the orders already sent, and exit-manager (profile `aggressive`, advisory) plans exits for open positions. After the orders, weekly-performance-digest summarizes closed theses. A failure in these is skipped with a warning; `--skip-desk` leaves them out.
+
+`--discipline-gate` adds pre-trade-discipline-gate between the circuit breaker and the signals, with checklist answers taken from the written plan. Off by default: with a `CASH_PRIORITY` or `REDUCE_ONLY` market posture the gate blocks every new entry, which is a choice for the user to make.
 
 ### Step 1: Preview (dry-run, default)
 
@@ -78,7 +82,13 @@ The script lists the orders and sends them only when `LIVE <n>` is typed on an i
 
 ### Step 4: After fills
 
-Each submitted order is a trader-memory-core thesis in `ENTRY_READY`. When the entry fills, record it with trader-memory-core `open-position`; on exit use `close` so `drawdown-circuit-breaker` sees realized P&L.
+Each submitted order is a trader-memory-core thesis in `ENTRY_READY`. `track_positions.py` (run by the daily chain, or alone) asks Alpaca what each order did and keeps the thesis in step: entry filled → `open-position` at the fill price; entry expired unfilled → `INVALIDATED`; stop or target leg filled → `close` with `stop_hit` or `target_hit`, so `drawdown-circuit-breaker` sees realized P&L. A failed trader-memory-core write is reported and retried next run. It warns when an open position has no live stop order, and leaves a position closed outside the system for the user to close. It never sends, changes or cancels an order.
+
+```bash
+python3 skills/order-executor/scripts/track_positions.py --mode paper
+```
+
+Outputs: `reports/position_tracker_paper_*.{json,md}` and `reports/positions_for_exit_paper_*.json` (exit-manager input, with the highest price since entry kept in `state/order-executor/positions_state_paper.json`).
 
 ### Step 5: Back up records
 
@@ -133,6 +143,7 @@ Exit codes: `0` ok, `1` input or broker error before sending, `2` missing depend
 - `scripts/memory_recorder.py` - trader-memory-core recording
 - `scripts/backup_trading_data.py` - Verified backups of `state/` and `reports/`
 - `scripts/run_daily_pipeline.py` - One-command daily chain (dry-run or paper)
+- `scripts/track_positions.py` - Fill tracker: fills, expiries and bracket legs into trader-memory-core
 - `scripts/office_server.py` - Local server for the 3D office view
 - `assets/office/index.html` - The 3D office page (three.js from a CDN)
 - `references/safety_model.md` - Why each lock exists and how to operate the kill switch

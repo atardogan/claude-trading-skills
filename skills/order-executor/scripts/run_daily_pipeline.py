@@ -103,6 +103,56 @@ MARKET_REPORTS = (
 )
 
 
+def run_breadth(*, env: dict, reports: Path, started: float, runner=subprocess.run):
+    """Breadth CSVs rebuilt from Alpaca bars, then the breadth analyzer on them.
+
+    Returns (analyzer JSON or None, latest % of members above their 200-day
+    average or None). The public breadth CSV is not used: it is unreachable on
+    some networks, and one local source keeps both readers consistent.
+    """
+    folder = reports / "breadth"
+    ok = run_soft(
+        "market report: breadth data",
+        [
+            str(SKILLS / "market-breadth-analyzer/scripts/build_breadth_alpaca.py"),
+            "--output-dir",
+            str(folder),
+        ],
+        env=env,
+        runner=runner,
+    )
+    detail = folder / "market_breadth_data.csv"
+    if not ok or not detail.is_file():
+        return None, None
+    pct = None
+    try:
+        lines = detail.read_text(encoding="utf-8").strip().splitlines()
+        header, last = lines[0].split(","), lines[-1].split(",")
+        pct = round(float(last[header.index("Breadth_Index_Raw")]) * 100, 2)
+    except (OSError, ValueError, IndexError):
+        pct = None
+    ok = run_soft(
+        "market report: breadth",
+        [
+            str(SKILLS / "market-breadth-analyzer/scripts/market_breadth_analyzer.py"),
+            "--detail-url",
+            str(detail),
+            "--summary-url",
+            str(folder / "market_breadth_summary.csv"),
+            "--output-dir",
+            str(reports),
+        ],
+        env=env,
+        runner=runner,
+    )
+    if not ok:
+        return None, pct
+    try:
+        return newest(reports, "market_breadth_*.json", started), pct
+    except StepFailed:
+        return None, pct
+
+
 def run_market_reports(
     *, env: dict, reports: Path, started: float, runner=subprocess.run
 ) -> dict | None:
@@ -112,11 +162,19 @@ def run_market_reports(
     exposure posture JSON, or None when it could not be built.
     """
     inputs = []
+    breadth_json, breadth_pct = run_breadth(
+        env=env, reports=reports, started=started, runner=runner
+    )
+    if breadth_json:
+        inputs += ["--breadth", str(breadth_json)]
     for flag, script, pattern in MARKET_REPORTS:
+        extra = []
+        if flag == "top-risk" and breadth_pct is not None:
+            extra = ["--breadth-200dma", str(breadth_pct)]
         try:
             run_step(
                 f"market report: {flag}",
-                [str(SKILLS / script), "--output-dir", str(reports)],
+                [str(SKILLS / script), *extra, "--output-dir", str(reports)],
                 env=env,
                 runner=runner,
             )
@@ -152,6 +210,110 @@ def run_market_reports(
         flush=True,
     )
     return posture
+
+
+def run_soft(name: str, args: list[str], *, env: dict, runner=subprocess.run) -> bool:
+    """A step whose failure is reported but never stops the chain."""
+    try:
+        run_step(name, args, env=env, runner=runner)
+        return True
+    except (StepFailed, OSError, subprocess.TimeoutExpired) as exc:
+        print(f"WARN: {name} skipped: {exc}", flush=True)
+        return False
+
+
+EXIT_PROFILE = "aggressive"  # widest exit-manager stop; the bracket stop stays the real one
+
+
+def run_position_desk(
+    *, env: dict, reports: Path, state: Path, started: float, runner=subprocess.run
+) -> None:
+    """Follow sent orders (fills, stops, targets), then plan exits for open positions.
+
+    Read-only towards the broker: nothing here sends, changes or cancels an order.
+    """
+    ok = run_soft(
+        "positions: track",
+        [
+            str(SKILLS / "order-executor/scripts/track_positions.py"),
+            "--state-dir",
+            str(state),
+            "--output-dir",
+            str(reports),
+        ],
+        env=env,
+        runner=runner,
+    )
+    if not ok:
+        return
+    try:
+        exits = newest(reports, "positions_for_exit_*.json", started)
+        positions = json.loads(exits.read_text(encoding="utf-8")).get("positions") or []
+    except (StepFailed, OSError, ValueError) as exc:
+        print(f"WARN: exit plan skipped: {exc}", flush=True)
+        return
+    if not positions:
+        print("No open positions: exit plan not needed", flush=True)
+        return
+    run_soft(
+        "positions: exit plan",
+        [
+            str(SKILLS / "exit-manager/scripts/exit_manager.py"),
+            "--positions",
+            str(exits),
+            "--profile",
+            EXIT_PROFILE,
+            "--output-dir",
+            str(reports),
+        ],
+        env=env,
+        runner=runner,
+    )
+
+
+def run_performance(*, env: dict, reports: Path, state: Path, runner=subprocess.run) -> None:
+    run_soft(
+        "performance: digest",
+        [
+            str(SKILLS / "weekly-performance-digest/scripts/generate_weekly_digest.py"),
+            "--state-dir",
+            str(state / "theses"),
+            "--output-dir",
+            str(reports),
+        ],
+        env=env,
+        runner=runner,
+    )
+
+
+def write_gate_answers(plan_path: Path, out_path: Path) -> int:
+    """Checklist answers for the discipline gate, taken from the written plan.
+
+    Every actionable order is in the planner's written plan with a predefined
+    stop and its planned size, so those answers are true by construction; the
+    gate's own checks (market regime, circuit breaker, open theses, revenge
+    trading, approved rules) are what can say no.
+    """
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    candidates = []
+    for order in plan.get("actionable_orders") or []:
+        tp = order.get("trade_plan") or {}
+        risk = tp.get("risk_dollars")
+        candidates.append(
+            {
+                "symbol": order.get("symbol"),
+                "order_intent": "ENTRY_READY",
+                "entry_in_written_plan": True,
+                "stop_predefined": bool(tp.get("stop_loss_price")),
+                "size_within_plan": True,
+                "planned_risk_dollars": risk,
+                "actual_risk_dollars": risk,
+                "notes": f"from {plan_path.name}",
+            }
+        )
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps({"candidates": candidates}, indent=2), encoding="utf-8")
+    return len(candidates)
 
 
 def account_equity(env: dict) -> float:
@@ -215,9 +377,39 @@ def build_steps(args, *, account_size: float, reports: Path, state: Path, starte
             str(reports),
         ],
     )
-    yield (
-        "5/6 trade signals",
-        lambda: [
+    gate_args: list[str] = []
+    if args.discipline_gate:
+        answers = state / "order-executor" / "gate_answers.json"
+
+        def gate_cmd() -> list[str]:
+            write_gate_answers(newest(reports, "breakout_trade_plan_*.json", started), answers)
+            cmd = [
+                str(py / "pre-trade-discipline-gate/scripts/check_pre_trade_discipline.py"),
+                "--answers-file",
+                str(answers),
+                "--state-dir",
+                str(state / "theses"),
+                "--circuit-breaker-decision",
+                str(newest(reports, "circuit_breaker_decision_*.json", started)),
+                "--output-dir",
+                str(reports),
+                "--journal-dir",
+                str(state / "journal" / "pre-trade-discipline"),
+            ]
+            posture = [p for p in reports.glob("exposure_posture_*.json")]
+            fresh = [p for p in posture if p.stat().st_mtime >= started - 1]
+            if fresh:
+                cmd += [
+                    "--market-regime-decision",
+                    str(max(fresh, key=lambda p: p.stat().st_mtime)),
+                ]
+            return cmd
+
+        yield ("4b/6 discipline gate", gate_cmd)
+        gate_args = ["--discipline-gate"]
+
+    def signal_cmd() -> list[str]:
+        cmd = [
             str(py / "trade-signal-builder/scripts/build_trade_signals.py"),
             "--plan",
             str(newest(reports, "breakout_trade_plan_*.json", started)),
@@ -227,8 +419,15 @@ def build_steps(args, *, account_size: float, reports: Path, state: Path, starte
             str(args.max_risk_pct_per_trade),
             "--output-dir",
             str(reports),
-        ],
-    )
+        ]
+        if gate_args:
+            cmd += [
+                *gate_args,
+                str(newest(reports, "pre_trade_discipline_decision_*.json", started)),
+            ]
+        return cmd
+
+    yield ("5/6 trade signals", signal_cmd)
     yield (
         f"6/6 orders ({args.mode})",
         lambda: [
@@ -263,6 +462,17 @@ def main(argv: list[str] | None = None, *, runner=subprocess.run) -> int:
     parser.add_argument(
         "--skip-market-report", action="store_true", help="skip the market reports step"
     )
+    parser.add_argument(
+        "--skip-desk",
+        action="store_true",
+        help="skip the position tracker, exit plan and performance digest",
+    )
+    parser.add_argument(
+        "--discipline-gate",
+        action="store_true",
+        help="run pre-trade-discipline-gate before signals; with a CASH_PRIORITY or "
+        "REDUCE_ONLY market posture it blocks every new entry",
+    )
     args = parser.parse_args(argv)
 
     env = dict(os.environ)
@@ -289,6 +499,8 @@ def main(argv: list[str] | None = None, *, runner=subprocess.run) -> int:
     emit("run", "start")
     if not args.skip_market_report:
         run_market_reports(env=env, reports=reports, started=started, runner=runner)
+    if not args.skip_desk:
+        run_position_desk(env=env, reports=reports, state=state, started=started, runner=runner)
     try:
         account_size = args.account_size or account_equity(env)
         print(f"Account size used: ${account_size:,.2f} | orders: {args.mode}")
@@ -296,6 +508,8 @@ def main(argv: list[str] | None = None, *, runner=subprocess.run) -> int:
             args, account_size=account_size, reports=reports, state=state, started=started
         ):
             run_step(name, build(), env=env, runner=runner)
+        if not args.skip_desk:
+            run_performance(env=env, reports=reports, state=state, runner=runner)
         if args.backup_dest:
             run_step(
                 "backup",

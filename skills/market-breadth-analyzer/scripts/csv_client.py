@@ -15,6 +15,7 @@ import io
 import math
 import sys
 from datetime import datetime
+from pathlib import Path
 from typing import Optional
 
 import requests
@@ -38,6 +39,28 @@ DETAIL_COLUMNS = {
 }
 
 TIMEOUT = 30
+
+
+class _LocalResponse:
+    """A local CSV file served like a ``requests`` response (``text``, ``raise_for_status``)."""
+
+    def __init__(self, path: Path):
+        self.text = path.read_text(encoding="utf-8")
+
+    def raise_for_status(self) -> None:
+        return None
+
+
+def _get(url: str):
+    """HTTP(S) URLs go through ``requests``; anything else is read as a local file path.
+
+    The local path lets a locally built breadth CSV (for example
+    ``build_breadth_alpaca.py``) stand in when the public CSV cannot be reached.
+    """
+    if url.lower().startswith(("http://", "https://")):
+        return requests.get(url, timeout=TIMEOUT)
+    return _LocalResponse(Path(url.removeprefix("file://")))
+
 
 SUMMARY_COLUMNS = ("Metric", "Value")
 REQUIRED_SUMMARY_METRICS = ("Average Peaks (200MA)", "Average Troughs (8MA < 0.4)")
@@ -97,9 +120,9 @@ def fetch_detail_csv(
     """
     print(f"  Fetching detail CSV from {url}...", end=" ", flush=True)
     try:
-        resp = requests.get(url, timeout=TIMEOUT)
+        resp = _get(url)
         resp.raise_for_status()
-    except requests.RequestException as e:
+    except (requests.RequestException, OSError) as e:
         print("FAILED")
         print(f"ERROR: Failed to fetch detail CSV: {e}", file=sys.stderr)
         return []
@@ -146,9 +169,9 @@ def fetch_summary_csv(url: str = DEFAULT_SUMMARY_URL) -> dict[str, str]:
     """
     print(f"  Fetching summary CSV from {url}...", end=" ", flush=True)
     try:
-        resp = requests.get(url, timeout=TIMEOUT)
+        resp = _get(url)
         resp.raise_for_status()
-    except requests.RequestException as e:
+    except (requests.RequestException, OSError) as e:
         print("FAILED")
         print(f"ERROR: Failed to fetch summary CSV: {e}", file=sys.stderr)
         return {}

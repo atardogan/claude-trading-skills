@@ -178,3 +178,34 @@ def test_port_in_use_exits_1(monkeypatch, capsys):
     monkeypatch.setattr(office, "OfficeServer", refuse)
     assert office.main(["--port", "8765"]) == 1
     assert "cannot listen" in capsys.readouterr().err
+
+
+def test_new_desks_read_their_reports(repo):
+    r = repo / "reports"
+    _write(
+        r / "market_breadth_1.json", {"composite": {"composite_score": 26.6, "zone": "Weakening"}}
+    )
+    _write(
+        r / "position_tracker_paper_1.json",
+        {"summary": {"waiting": 2, "active": 1, "closed": 0, "unfilled": 0, "warnings": 1}},
+    )
+    _write(r / "exit_manager_1.json", {"total_positions": 1, "sells": 1})
+    _write(
+        r / "weekly_digest_2026-12-18.json",
+        {"summary": {"total_trades": 2, "win_rate": 50.0, "total_realized_pnl": 120.0}},
+    )
+    _write(r / "pre_trade_discipline_decision_1.json", {"overall_decision": "NO_GO"})
+    w = office.build_state(repo)["workers"]
+    assert w["breadth"]["text"] == "27/100 · zayıflıyor" and w["breadth"]["level"] == "warn"
+    assert w["tracker"]["text"].startswith("2 bekleyen · 1 açık")
+    assert w["tracker"]["level"] == "bad"
+    assert w["exitmgr"]["text"] == "1 pozisyon · 1 çıkış önerisi"
+    assert w["perf"]["text"] == "2 işlem · kazanma %50 · K/Z +120$"
+    assert w["gate"]["text"] == "karar NO_GO" and w["gate"]["level"] == "warn"
+
+
+def test_new_desks_idle_without_reports(tmp_path):
+    w = office.build_state(tmp_path)["workers"]
+    assert w["exitmgr"]["text"] == "açık pozisyon yok"
+    assert w["gate"]["text"].startswith("kapalı")
+    assert w["tracker"]["level"] == "idle"

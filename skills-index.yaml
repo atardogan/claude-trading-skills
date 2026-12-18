@@ -1352,6 +1352,10 @@ skills:
     type: web
     requirement: required
     note: TraderMonty public CSV; no API key required
+  - id: alpaca
+    type: market_data
+    requirement: optional
+    note: build_breadth_alpaca.py rebuilds both breadth CSVs from Alpaca's free daily bars when the public CSV is unreachable (approximation; needs ALPACA_API_KEY / ALPACA_SECRET_KEY)
   inputs:
   - public_breadth_csv
   outputs:

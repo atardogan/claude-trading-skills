@@ -835,6 +835,11 @@
           "id": "public_csv",
           "requirement": "required",
           "type": "web"
+        },
+        {
+          "id": "alpaca",
+          "requirement": "optional",
+          "type": "market_data"
         }
       ],
       "operational_role": {

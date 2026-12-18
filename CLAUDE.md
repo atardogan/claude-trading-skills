@@ -271,7 +271,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Kanchi Dividend US Tax Accounting** | ❌ Not used | ❌ Not used | ❌ Not used | US tax workflow guidance; pure calculation |
 | **MT5 Robot Tester** | ❌ Not used | ❌ Not used | ❌ Not used | Local Windows MT5 terminal, EA and set files, and broker tick data; no API key; Offline report parsing, gates, metrics, checkpoints, and learning aggregation |
 | **Macro Regime Detector** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional FMP market and Treasury data; unavailable ETF history falls back to yfinance |
-| **Market Breadth Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | TraderMonty public CSV; no API key required |
+| **Market Breadth Analyzer** | ❌ Not used | ❌ Not used | 🟡 Optional | build_breadth_alpaca.py rebuilds both breadth CSVs from Alpaca's free daily bars when the public CSV is unreachable (approximation; needs ALPACA_API_KEY / ALPACA_SECRET_KEY) |
 | **Market Environment Analysis** | ❌ Not used | ❌ Not used | ❌ Not used | Global market data via WebSearch / WebFetch; Optional chart image inputs for technical interpretation |
 | **Market News Analyst** | ❌ Not used | ❌ Not used | ❌ Not used | Web search / fetch |
 | **Market Top Detector** | ✅ Required | ❌ Not used | 🟡 Optional | FMP index, ETF and stock data; an API key is required |

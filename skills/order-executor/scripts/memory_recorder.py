@@ -100,3 +100,49 @@ class TraderMemoryRecorder:
             ]
         )
         return {"thesis_id": thesis_id, "status": "ENTRY_READY"}
+
+    # -- lifecycle after submission (used by track_positions.py) -------------
+
+    def _store(self, *args: str) -> str:
+        return self._run(["store", "--state-dir", str(self.state_dir), *args])
+
+    def open_position(
+        self, thesis_id: str, *, price: float, date: str, shares: float, reason: str
+    ) -> None:
+        self._store(
+            "open-position",
+            thesis_id,
+            "--actual-price",
+            str(price),
+            "--actual-date",
+            date,
+            "--shares",
+            str(shares),
+            "--allow-gap-fill",
+            "--reason",
+            reason,
+        )
+
+    def close(self, thesis_id: str, *, exit_reason: str, price: float, date: str) -> None:
+        self._store(
+            "close",
+            thesis_id,
+            "--exit-reason",
+            exit_reason,
+            "--actual-price",
+            str(price),
+            "--actual-date",
+            date,
+        )
+
+    def invalidate(self, thesis_id: str, *, reason: str, date: str) -> None:
+        self._store(
+            "terminate",
+            thesis_id,
+            "--terminal-status",
+            "INVALIDATED",
+            "--exit-reason",
+            reason,
+            "--actual-date",
+            date,
+        )

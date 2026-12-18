@@ -90,6 +90,18 @@ class AlpacaBroker:
             return None
         return self._json_or_raise(resp, "lookup order by client_order_id")
 
+    def get_order(self, order_id: str) -> dict | None:
+        """One order with its bracket legs (``nested=true``); None if unknown."""
+        resp = self._request(
+            "GET", f"/v2/orders/{quote(order_id, safe='')}", params={"nested": "true"}
+        )
+        if resp.status_code == 404:
+            return None
+        return self._json_or_raise(resp, f"get order {order_id}")
+
+    def list_positions(self) -> list[dict]:
+        return self._json_or_raise(self._request("GET", "/v2/positions"), "list positions")
+
     def has_position(self, symbol: str) -> bool:
         resp = self._request("GET", f"/v2/positions/{quote(symbol, safe='')}")
         if resp.status_code == 404:

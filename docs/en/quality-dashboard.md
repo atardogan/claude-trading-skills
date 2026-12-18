@@ -37,8 +37,8 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 |---|---:|
 | FMP | 35 |
 | FINVIZ | 4 |
-| ALPACA | 5 |
-| other external provider | 8 |
+| ALPACA | 6 |
+| other external provider | 7 |
 | offline (no external data source) | 41 |
 
 ## Beta pipeline

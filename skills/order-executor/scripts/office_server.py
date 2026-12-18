@@ -136,6 +136,67 @@ def _coach(reports: Path) -> dict:
     return _metric(f"{rec} · tavan %{d.get('exposure_ceiling_pct')}", at, level)
 
 
+BREADTH_ZONE = {
+    "Strong": "güçlü",
+    "Healthy": "sağlıklı",
+    "Neutral": "nötr",
+    "Weakening": "zayıflıyor",
+    "Critical": "kritik",
+}
+
+
+def _breadth(reports: Path) -> dict:
+    d, at = _load(reports, "market_breadth_*.json")
+    c = (d or {}).get("composite") or {}
+    if "composite_score" not in c:
+        return _metric(None, at)
+    score = c["composite_score"]
+    zone = BREADTH_ZONE.get(c.get("zone", ""), c.get("zone", ""))
+    return _metric(f"{score:.0f}/100 · {zone}", at, "warn" if score < 40 else "ok")
+
+
+def _tracker(reports: Path) -> dict:
+    d, at = _load(reports, "position_tracker_*.json")
+    s = (d or {}).get("summary")
+    if s is None:
+        return _metric(None, at)
+    text = (
+        f"{s.get('waiting', 0)} bekleyen · {s.get('active', 0)} açık · "
+        f"{s.get('closed', 0)} kapandı · {s.get('unfilled', 0)} dolmadı"
+    )
+    level = "bad" if s.get("warnings") or s.get("errors") else "ok"
+    return _metric(text, at, level)
+
+
+def _exits(reports: Path) -> dict:
+    d, at = _load(reports, "exit_manager_*.json")
+    if not d or "total_positions" not in d:
+        return _metric("açık pozisyon yok", None, "idle")
+    sells = d.get("sells", 0)
+    text = f"{d['total_positions']} pozisyon · {sells} çıkış önerisi"
+    return _metric(text, at, "warn" if sells else "ok")
+
+
+def _performance(reports: Path) -> dict:
+    d, at = _load(reports, "weekly_digest_*.json")
+    s = (d or {}).get("summary")
+    if s is None:
+        return _metric(None, at)
+    n = s.get("total_trades", 0)
+    if not n:
+        return _metric("haftalık kapanan işlem yok", at, "idle")
+    text = f"{n} işlem · kazanma %{s.get('win_rate', 0):.0f} · K/Z {s.get('total_realized_pnl', 0):+.0f}$"
+    return _metric(text, at, "ok" if s.get("total_realized_pnl", 0) >= 0 else "warn")
+
+
+def _gate(reports: Path) -> dict:
+    d, at = _load(reports, "pre_trade_discipline_decision_*.json")
+    if not d or "overall_decision" not in d:
+        return _metric("kapalı (--discipline-gate ile açılır)", None, "idle")
+    decision = d["overall_decision"]
+    return _metric(f"karar {decision}", at, "ok" if decision == "GO" else "warn")
+
+
 def _watchlist(state: Path) -> dict:
     path = state / "watchlist.txt"
     if not path.is_file():
@@ -232,6 +293,11 @@ def build_state(repo_root: Path = REPO_ROOT, backup_dest: Path | None = None) ->
     state, reports = repo_root / "state", repo_root / "reports"
     events, total = read_events(state)
     workers = {
+        "breadth": _breadth(reports),
+        "tracker": _tracker(reports),
+        "exitmgr": _exits(reports),
+        "perf": _performance(reports),
+        "gate": _gate(reports),
         "trend": _trend(reports),
         "ftd": _ftd(reports),
         "macro": _macro(reports),

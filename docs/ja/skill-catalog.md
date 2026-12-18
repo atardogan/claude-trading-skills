@@ -167,7 +167,7 @@ permalink: /ja/skill-catalog/
 | **Technical Analyst** | 週足チャートの純粋テクニカル分析。トレンド、サポート/レジスタンス、チャートパターン、モメンタム指標を識別 | <span class="badge badge-optional">FMP任意</span> |
 | **[Market News Analyst]({{ '/ja/skills/market-news-analyst/' | relative_url }})** | WebSearch/WebFetchで過去10日間のニュースを収集。定量的インパクトスコアリングでランキング | <span class="badge badge-free">API不要</span> |
 | **Market Environment Analysis** | グローバルマクロブリーフィング。株式指数、為替、コモディティ、金利、センチメントを網羅 | <span class="badge badge-free">API不要</span> |
-| **[Market Breadth Analyzer]({{ '/ja/skills/market-breadth-analyzer/' | relative_url }})** | TraderMontyの公開CSVデータで6コンポーネントスコアリング（0-100）の市場幅評価 | <span class="badge badge-free">API不要</span> |
+| **[Market Breadth Analyzer]({{ '/ja/skills/market-breadth-analyzer/' | relative_url }})** | TraderMontyの公開CSVデータで6コンポーネントスコアリング（0-100）の市場幅評価 | <span class="badge badge-optional">Alpaca任意</span> |
 | **[Breakout Breadth Analyzer]({{ '/ja/skills/breakout-breadth-analyzer/' | relative_url }})** | 米国株で直近に63営業日の高値を終値で上抜けた銘柄のうち、5営業日後にコスト控除後も利益が残った割合を、指定日の寄り前に分かる直近20営業日分で集計し、その前の20営業日と比べる。イベントCSVからの研究再現、ローカル日足と時点別の銘柄リストからの検出、FMPでの日次更新に対応。過去のイベントの割合であり、確率や買いシグナルではない。experimental | <span class="badge badge-optional">FMP任意</span> |
 | **Uptrend Analyzer** | 約2,800銘柄・11セクターの上昇トレンド比率を5コンポーネント複合スコアで診断 | <span class="badge badge-free">API不要</span> |
 | **Macro Regime Detector** | クロスアセット比率分析で構造的マクロレジーム転換（1-2年ホライズン）を検出 | <span class="badge badge-optional">FMP任意</span> |
@@ -370,7 +370,7 @@ permalink: /ja/skill-catalog/
 | Kanchi Dividend US Tax Accounting | - | - | - |
 | Macro Regime Detector | 任意 | - | - |
 | manifoldbt Backtester | - | - | - |
-| Market Breadth Analyzer | - | - | - |
+| Market Breadth Analyzer | - | - | 任意 |
 | Market Environment Analysis | - | - | - |
 | Market News Analyst | - | - | - |
 | Market Top Detector | 必須 | - | 任意 |

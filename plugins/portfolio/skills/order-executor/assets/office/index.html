@@ -64,7 +64,7 @@ const ROOMS = [
   { id: "mgmt", name: "Yönetim", x0: -22, x1: -12, north: false, color: 0xe1ecf8 },
   { id: "trade", name: "Sinyal ve işlem masası", x0: -12, x1: 2, north: false, color: 0xf8eed8 },
   { id: "archive", name: "Arşiv", x0: 2, x1: 12, north: false, color: 0xe8e8e8 },
-  { id: "kitchen", name: "Mutfak", x0: 12, x1: 22, north: false, color: 0xf3efe6 },
+  { id: "kitchen", name: "Pozisyon masası ve mutfak", x0: 12, x1: 22, north: false, color: 0xf3efe6 },
 ];
 const DEPT = { mgmt: 0x3b6fb6, research: 0x1d9e75, scan: 0x6c5fc7, plan: 0xd0643b, trade: 0xc8891d, archive: 0x6e7787 };
 const WORKERS = [
@@ -75,12 +75,16 @@ const WORKERS = [
   { id: "macro", name: "Ekonomist", skill: "macro-regime-detector", room: "research", x: -1.5, z: -9, dept: "research" },
   { id: "top", name: "Risk gözcüsü", skill: "market-top-detector", room: "research", x: 2.5, z: -9, dept: "research" },
   { id: "coach", name: "Pozisyon koçu", skill: "exposure-coach", room: "research", x: -7.5, z: -5, dept: "research" },
-  { id: "breadth", name: "Genişlik analisti", skill: "market-breadth-analyzer", room: "research", x: 0.5, z: -5, dept: "research", off: "İzinli: veri sitesine şirket ağından erişilemiyor" },
+  { id: "breadth", name: "Genişlik analisti", skill: "market-breadth-analyzer (Alpaca verisiyle)", room: "research", x: 0.5, z: -5, dept: "research" },
   { id: "calendar", name: "Takvim sorumlusu", skill: "economic-calendar-fetcher", room: "research", x: 4.6, z: -5, dept: "research", off: "İzinli: ücretli FMP planı gerekli" },
   { id: "list", name: "Liste hazırlayıcı", skill: "vcp-screener / build_watchlist", room: "scan", x: 8, z: -8, dept: "scan" },
   { id: "vcp", name: "VCP avcısı", skill: "vcp-screener", room: "scan", x: 12, z: -8, dept: "scan" },
   { id: "planner", name: "İşlem planlayıcı", skill: "breakout-trade-planner", room: "plan", x: 16, z: -8, dept: "plan" },
   { id: "breaker", name: "Risk müdürü", skill: "drawdown-circuit-breaker", room: "plan", x: 20, z: -8, dept: "plan" },
+  { id: "gate", name: "Kapı bekçisi", skill: "pre-trade-discipline-gate", room: "plan", x: 18, z: -4.6, dept: "plan" },
+  { id: "tracker", name: "Pozisyon takipçisi", skill: "order-executor / track_positions", room: "kitchen", x: 14.5, z: 8, dept: "trade" },
+  { id: "exitmgr", name: "Çıkış yöneticisi", skill: "exit-manager", room: "kitchen", x: 18.5, z: 8, dept: "trade" },
+  { id: "perf", name: "Performans koçu", skill: "weekly-performance-digest", room: "mgmt", x: -17.3, z: 4.8, dept: "mgmt" },
   { id: "signal", name: "Sinyal yazarı", skill: "trade-signal-builder", room: "trade", x: -9, z: 8, dept: "trade" },
   { id: "executor", name: "İşlemci", skill: "order-executor", room: "trade", x: -4.5, z: 8, dept: "trade" },
   { id: "guard", name: "Güvenlik görevlisi", skill: "order-executor kilitleri", room: "trade", x: -0.5, z: 8, dept: "trade" },
@@ -95,14 +99,20 @@ const OBJECTS = [
   { id: "broker", name: "Alpaca emir kapısı", x: -13, z: -10, color: 0xe0782f },
   { id: "cabinet", name: "Arşiv dolabı", x: 3.2, z: 12.5, color: 0x8b8f99 },
   { id: "vault", name: "Yedek kasası", x: 11, z: 12.5, color: 0x5b6170 },
-  { id: "coffee", name: "Kahve makinesi", x: 17, z: 11, color: 0x9a6b4a },
+  { id: "coffee", name: "Kahve makinesi", x: 21.3, z: 12.8, color: 0x9a6b4a },
 ];
 const STEPS = [
+  ["market report: breadth data", "breadth", ["githubcsv", "alpaca"]],
+  ["market report: breadth", "breadth", []],
+  ["positions: track", "tracker", ["broker", "memory"]],
+  ["positions: exit plan", "exitmgr", ["tracker", "breadth"]],
+  ["performance: digest", "perf", ["memory"], "boss"],
+  ["4b/6 discipline gate", "gate", ["planner", "breaker", "coach"]],
   ["market report: uptrend", "trend", ["githubcsv"]],
   ["market report: ftd", "ftd", ["fmp"]],
   ["market report: regime", "macro", ["yfinance", "fmp"]],
-  ["market report: top-risk", "top", ["alpaca", "fmp"]],
-  ["market report: exposure posture", "coach", ["trend", "ftd", "macro", "top"], "boss"],
+  ["market report: top-risk", "top", ["alpaca", "fmp", "breadth"]],
+  ["market report: exposure posture", "coach", ["breadth", "trend", "ftd", "macro", "top"], "boss"],
   ["1/6 watchlist", "list", ["alpaca"]],
   ["2/6 VCP screen", "vcp", ["list", "alpaca"]],
   ["3/6 breakout plan", "planner", ["vcp"]],
@@ -124,6 +134,12 @@ const STEP_TR = {
   "4/6 circuit breaker": "Devre kesici",
   "5/6 trade signals": "Sinyaller",
   backup: "Yedek",
+  "market report: breadth data": "Genişlik verisi",
+  "market report: breadth": "Genişlik raporu",
+  "positions: track": "Pozisyon takibi",
+  "positions: exit plan": "Çıkış planı",
+  "performance: digest": "Performans özeti",
+  "4b/6 discipline gate": "Kapı bekçisi",
 };
 function stepTr(name) {
   if (STEP_TR[name]) return STEP_TR[name];
@@ -310,7 +326,7 @@ function onStepEnd(stepName, status) {
       const sent = /([1-9]\d*) gönderildi/.test((workers.executor.metric || {}).text || "");
       if (!sent) return;
     }
-    enqueue(w, [{ go: t.pos.clone(), say: after === "boss" ? "Piyasa özeti masanda" : "Emir kaydı getiriyor" }, { meet: after, ms: 1800 }, { go: w.home.clone(), home: true }]);
+    enqueue(w, [{ go: t.pos.clone(), say: after === "boss" ? (who === "perf" ? "Haftalık performans masanda" : "Piyasa özeti masanda") : "Emir kaydı getiriyor" }, { meet: after, ms: 1800 }, { go: w.home.clone(), home: true }]);
   }
 }
 

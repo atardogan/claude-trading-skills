@@ -15,6 +15,12 @@ OUTPUTS = {
     "plan_breakout_trades.py": ("reports", "breakout_trade_plan_1.json", "{}"),
     "check_circuit_breaker.py": ("reports", "circuit_breaker_decision_1.json", "{}"),
     "build_trade_signals.py": ("reports", "trade_signals_1.json", "{}"),
+    "build_breadth_alpaca.py": (
+        "reports",
+        "breadth/market_breadth_data.csv",
+        "Date,Breadth_Index_Raw\n2026-12-17,0.472\n",
+    ),
+    "market_breadth_analyzer.py": ("reports", "market_breadth_1.json", "{}"),
     "uptrend_analyzer.py": ("reports", "uptrend_analysis_1.json", "{}"),
     "ftd_detector.py": ("reports", "ftd_detector_1.json", "{}"),
     "macro_regime_detector.py": ("reports", "macro_regime_1.json", "{}"),
@@ -26,6 +32,8 @@ OUTPUTS = {
     ),
 }
 MARKET_SCRIPTS = [
+    "build_breadth_alpaca.py",
+    "market_breadth_analyzer.py",
     "uptrend_analyzer.py",
     "ftd_detector.py",
     "macro_regime_detector.py",
@@ -58,9 +66,9 @@ def _fake_runner(tmp_path, calls, fail_on=None):
     return run
 
 
-def _args(tmp_path, *extra, market=False):
+def _args(tmp_path, *extra, market=False, desk=False):
     env = _env_file(tmp_path, "ALPACA_API_KEY=k\nALPACA_SECRET_KEY=s\nFMP_PLAN=free\n")
-    skip = [] if market else ["--skip-market-report"]
+    skip = ([] if market else ["--skip-market-report"]) + ([] if desk else ["--skip-desk"])
     return [
         *skip,
         "--env-file",
@@ -160,11 +168,15 @@ def test_market_reports_run_first_and_feed_exposure(tmp_path, capsys):
     calls = []
     assert rdp.main(_args(tmp_path, market=True), runner=_fake_runner(tmp_path, calls)) == 0
     names = [c[0] for c in calls]
-    assert names[:5] == MARKET_SCRIPTS
-    assert names[5] == "build_watchlist.py"
-    exposure_args = calls[4][1]
-    for flag in ("--uptrend", "--ftd", "--regime", "--top-risk"):
+    assert names[:7] == MARKET_SCRIPTS
+    assert names[7] == "build_watchlist.py"
+    exposure_args = calls[6][1]
+    for flag in ("--breadth", "--uptrend", "--ftd", "--regime", "--top-risk"):
         assert flag in exposure_args
+    breadth_args = calls[1][1]
+    assert breadth_args[0] == "--detail-url" and breadth_args[1].endswith("market_breadth_data.csv")
+    top_args = calls[5][1]
+    assert top_args[:2] == ["--breadth-200dma", "47.2"]
     out = capsys.readouterr().out
     assert "Market posture: CASH_PRIORITY | exposure ceiling 30%" in out
     assert "orders are not changed" in out
@@ -215,7 +227,7 @@ def test_events_log_each_step(tmp_path):
     assert events[0]["step"] == "run" and events[0]["status"] == "start"
     assert events[-1] == {**events[-1], "step": "run", "status": "ok"}
     steps = [e["step"] for e in events if e["status"] == "start"]
-    assert steps[1] == "market report: uptrend"
+    assert steps[1] == "market report: breadth data"
     assert "6/6 orders (dry-run)" in steps
     assert len({e["run"] for e in events}) == 1
     assert all(e["mode"] == "dry-run" for e in events)
@@ -233,3 +245,85 @@ def test_events_mark_failures(tmp_path):
 def test_emit_without_path_is_silent(monkeypatch):
     monkeypatch.setitem(rdp._EVENTS, "path", None)
     rdp.emit("x", "start")
+
+
+# --- position desk, performance digest, discipline gate --------------------
+
+
+def _desk_runner(tmp_path, calls, positions="[]"):
+    base = _fake_runner(tmp_path, calls)
+
+    def run(cmd, cwd=None, env=None, timeout=None, check=None):
+        script = Path(cmd[1]).name
+        if script == "track_positions.py":
+            calls.append((script, cmd[2:], env))
+            out = tmp_path / "reports" / "positions_for_exit_paper_1.json"
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text('{"positions": ' + positions + "}")
+            return SimpleNamespace(returncode=0)
+        return base(cmd, cwd=cwd, env=env, timeout=timeout, check=check)
+
+    return run
+
+
+def test_desk_tracks_first_and_digests_last(tmp_path, capsys):
+    calls = []
+    assert rdp.main(_args(tmp_path, desk=True), runner=_desk_runner(tmp_path, calls)) == 0
+    names = [c[0] for c in calls]
+    assert names[0] == "track_positions.py"
+    assert names[-1] == "generate_weekly_digest.py"
+    assert "exit_manager.py" not in names
+    assert "No open positions" in capsys.readouterr().out
+
+
+def test_exit_plan_runs_for_open_positions(tmp_path):
+    calls = []
+    pos = '[{"symbol": "GEN", "qty": 1, "avg_entry_price": 31, "current_price": 32}]'
+    runner = _desk_runner(tmp_path, calls, positions=pos)
+    assert rdp.main(_args(tmp_path, desk=True), runner=runner) == 0
+    exit_call = next(c for c in calls if c[0] == "exit_manager.py")
+    assert "--positions" in exit_call[1] and rdp.EXIT_PROFILE in exit_call[1]
+
+
+def test_failed_tracker_does_not_stop_the_chain(tmp_path, capsys):
+    calls = []
+    runner = _fake_runner(tmp_path, calls, fail_on="track_positions.py")
+    assert rdp.main(_args(tmp_path, desk=True), runner=runner) == 0
+    assert "execute_orders.py" in [c[0] for c in calls]
+    assert "positions: track skipped" in capsys.readouterr().out
+
+
+def test_gate_is_off_by_default(tmp_path):
+    calls = []
+    rdp.main(_args(tmp_path), runner=_fake_runner(tmp_path, calls))
+    signal = next(c for c in calls if c[0] == "build_trade_signals.py")
+    assert "check_pre_trade_discipline.py" not in [c[0] for c in calls]
+    assert "--discipline-gate" not in signal[1]
+
+
+def test_gate_feeds_signals_when_enabled(tmp_path):
+    calls = []
+    base = _fake_runner(tmp_path, calls)
+    plan = (
+        '{"actionable_orders": [{"symbol": "GEN", '
+        '"trade_plan": {"risk_dollars": 120, "stop_loss_price": 29.9}}]}'
+    )
+
+    def run(cmd, cwd=None, env=None, timeout=None, check=None):
+        script = Path(cmd[1]).name
+        result = base(cmd, cwd=cwd, env=env, timeout=timeout, check=check)
+        if script == "plan_breakout_trades.py":
+            (tmp_path / "reports" / "breakout_trade_plan_1.json").write_text(plan)
+        if script == "check_pre_trade_discipline.py":
+            (tmp_path / "reports" / "pre_trade_discipline_decision_1.json").write_text("{}")
+        return result
+
+    assert rdp.main(_args(tmp_path, "--discipline-gate"), runner=run) == 0
+    names = [c[0] for c in calls]
+    assert names.index("check_pre_trade_discipline.py") < names.index("build_trade_signals.py")
+    signal = next(c for c in calls if c[0] == "build_trade_signals.py")
+    assert "--discipline-gate" in signal[1]
+    answers = tmp_path / "state" / "order-executor" / "gate_answers.json"
+    (cand,) = __import__("json").loads(answers.read_text())["candidates"]
+    assert cand["symbol"] == "GEN" and cand["planned_risk_dollars"] == 120
+    assert cand["stop_predefined"] is True
